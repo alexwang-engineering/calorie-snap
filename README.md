@@ -12,6 +12,20 @@ Anthropic tool calling and source-grounded nutrition lookup through Open Food
 Facts. It can run as a web/PWA experience and is packaged for Electron,
 Capacitor iOS and Android targets.
 
+## Try it in your browser
+
+**https://alexwang-engineering.github.io/calorie-snap/**
+
+This is the real app, built from this repository by the `Web page` workflow.
+It opens in English or Chinese (it follows your browser, and there is a switch
+in the top bar). You can skip the set-up screen and start logging straight
+away; everything you enter stays in your own browser.
+
+The page is a static site with no server behind it, so the two entry methods
+that need the AI proxy (photo and "describe a meal") are switched off there.
+Barcode lookup, food search, manual entry, goals and the 7-day trend all work.
+To use the AI methods, run the app locally with your own key as described below.
+
 ## What it does
 
 - Track today's meals, calories, protein, carbs, and fat.
@@ -22,6 +36,9 @@ Capacitor iOS and Android targets.
 - Describe a meal in natural language and review the AI-generated foods,
   quantities, calories and macros before saving.
 - Store entries locally in `localStorage` for a fast first version with no backend.
+- Use the interface in English or Chinese (`src/i18n.ts`); a test checks that
+  every interface string has an English translation.
+- Skip the set-up screen and start with standard goals, then set personal goals later.
 
 ## AI workflow
 

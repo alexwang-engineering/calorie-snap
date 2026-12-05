@@ -3,9 +3,12 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
 const isElectron = process.env.BUILD_TARGET === 'electron'
+// The public web page is served from a sub-path (e.g. /calorie-snap/).
+const pagesBase = process.env.CS_BASE_PATH
+const publicBase = pagesBase ?? '/'
 
 export default defineConfig({
-  base: isElectron ? './' : '/',
+  base: pagesBase ?? (isElectron ? './' : '/'),
   plugins: [
     react(),
     VitePWA({
@@ -14,22 +17,22 @@ export default defineConfig({
       manifest: {
         name: 'Calorie Snap',
         short_name: 'Calorie Snap',
-        description: '拍一下、扫一下，今天吃了什么就清楚了',
+        description: 'Log what you eat by photo, barcode, search or a sentence, and see the day at a glance.',
         theme_color: '#1d5c3a',
         background_color: '#f6f2eb',
         display: 'standalone',
         orientation: 'portrait',
-        start_url: '/',
-        scope: '/',
+        start_url: publicBase,
+        scope: publicBase,
         icons: [
-          { src: '/icons/icon-72x72.png',   sizes: '72x72',   type: 'image/png' },
-          { src: '/icons/icon-96x96.png',   sizes: '96x96',   type: 'image/png' },
-          { src: '/icons/icon-128x128.png', sizes: '128x128', type: 'image/png' },
-          { src: '/icons/icon-144x144.png', sizes: '144x144', type: 'image/png' },
-          { src: '/icons/icon-152x152.png', sizes: '152x152', type: 'image/png' },
-          { src: '/icons/icon-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
-          { src: '/icons/icon-384x384.png', sizes: '384x384', type: 'image/png' },
-          { src: '/icons/icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+          { src: publicBase + 'icons/icon-72x72.png',   sizes: '72x72',   type: 'image/png' },
+          { src: publicBase + 'icons/icon-96x96.png',   sizes: '96x96',   type: 'image/png' },
+          { src: publicBase + 'icons/icon-128x128.png', sizes: '128x128', type: 'image/png' },
+          { src: publicBase + 'icons/icon-144x144.png', sizes: '144x144', type: 'image/png' },
+          { src: publicBase + 'icons/icon-152x152.png', sizes: '152x152', type: 'image/png' },
+          { src: publicBase + 'icons/icon-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+          { src: publicBase + 'icons/icon-384x384.png', sizes: '384x384', type: 'image/png' },
+          { src: publicBase + 'icons/icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
         ],
       },
       workbox: {

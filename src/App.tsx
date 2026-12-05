@@ -32,6 +32,7 @@ import {
   saveProfile,
   type UserProfile,
 } from './services/profileService'
+import { DATE_LOCALE, LANG, switchLang, t } from './i18n'
 import { FoodConfirmation } from './components/FoodConfirmation'
 import { ProfileSetup } from './components/ProfileSetup'
 import { ProgressRing } from './components/ProgressRing'
@@ -47,6 +48,13 @@ const API_BASE =
   localStorage.getItem('cs_api_base') ||
   (import.meta.env.VITE_API_BASE as string | undefined) ||
   (window.location.protocol === 'file:' ? 'http://127.0.0.1:5174' : '')
+
+// The public web page (GitHub Pages) is a static site with no proxy behind it,
+// so the two AI entry methods cannot work there unless a proxy address is set.
+const AI_AVAILABLE =
+  !window.location.hostname.endsWith('.github.io') || Boolean(localStorage.getItem('cs_api_base'))
+
+const SETUP_SKIPPED_KEY = 'cs_setup_skipped'
 
 type FoodResult = {
   fdcId: number
@@ -107,10 +115,10 @@ declare global {
 }
 
 const mealLabels: Record<MealType, string> = {
-  breakfast: '早餐',
-  lunch:     '午餐',
-  dinner:    '晚餐',
-  snack:     '加餐',
+  breakfast: t('早餐'),
+  lunch:     t('午餐'),
+  dinner:    t('晚餐'),
+  snack:     t('加餐'),
 }
 
 const MEAL_ORDER: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack']
@@ -118,7 +126,7 @@ const MANUAL_UNITS = ['g', 'ml', 'piece', 'cup', 'tbsp', 'oz', 'scoop']
 
 const todayKey = new Date().toISOString().slice(0, 10)
 
-const todayLabel = new Intl.DateTimeFormat('zh-CN', {
+const todayLabel = new Intl.DateTimeFormat(DATE_LOCALE, {
   month: 'long',
   day:   'numeric',
   weekday: 'long',
@@ -129,7 +137,7 @@ function dateKey(iso: string) {
 }
 
 function shortWeekday(dateStr: string) {
-  return new Intl.DateTimeFormat('zh-CN', { weekday: 'short' }).format(new Date(dateStr + 'T12:00:00'))
+  return new Intl.DateTimeFormat(DATE_LOCALE, { weekday: 'short' }).format(new Date(dateStr + 'T12:00:00'))
 }
 
 function numberFromForm(value: FormDataEntryValue | null) {
@@ -147,6 +155,7 @@ function App() {
   const [favorites, setFavorites]           = useState<string[]>(loadFavorites)
   const [profile, setProfile]               = useState<UserProfile | null>(loadProfile)
   const [editingProfile, setEditingProfile] = useState(false)
+  const [setupSkipped, setSetupSkipped] = useState(() => localStorage.getItem(SETUP_SKIPPED_KEY) === '1')
   const [activeMeal, setActiveMeal]         = useState<MealType>('lunch')
   const [activeMethod, setActiveMethod]     = useState<ActiveMethod>(null)
   const [pendingFood, setPendingFood]       = useState<PendingFood | null>(null)
@@ -328,6 +337,13 @@ function App() {
     setEditingProfile(false)
   }
 
+  // First run can be skipped: the app then uses DEFAULT_GOALS until a profile is saved.
+  function handleSkipSetup() {
+    try { localStorage.setItem(SETUP_SKIPPED_KEY, '1') } catch { /* stays for this visit only */ }
+    setSetupSkipped(true)
+    setEditingProfile(false)
+  }
+
   const streakInfo = useMemo(() => {
     let hitDays = 0
     let streak  = 0
@@ -410,8 +426,8 @@ function App() {
 
   // ── Barcode lookup ───────────────────────────────────────────
   async function lookupBarcode(code = barcode.trim()) {
-    if (!code) { setStatus('请输入或扫描一个条码'); return }
-    setStatus(`正在查询 ${code} …`)
+    if (!code) { setStatus(t('请输入或扫描一个条码')); return }
+    setStatus(t('正在查询 {code} …', { code }))
     try {
       const response = await fetch(
         `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json` +
@@ -419,7 +435,7 @@ function App() {
       )
       const data = await response.json()
       if (!data.product) {
-        setStatus('没有找到这个条码。你可以手动输入营养信息。')
+        setStatus(t('没有找到这个条码。你可以手动输入营养信息。'))
         return
       }
       const product    = data.product
@@ -443,14 +459,14 @@ function App() {
       setBarcode('')
       setStatus('')
     } catch {
-      setStatus('查询失败，网络或接口暂时不可用')
+      setStatus(t('查询失败，网络或接口暂时不可用'))
     }
   }
 
   // ── AI photo analysis ────────────────────────────────────────
   async function analyzeImageWithAI(file: File) {
     setIsAnalyzing(true)
-    setStatus('正在估算食物和营养...')
+    setStatus(t('正在估算食物和营养...'))
     try {
       const base64 = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader()
@@ -479,7 +495,7 @@ function App() {
       })
       setStatus('')
     } catch {
-      setStatus('暂时无法识别这张图片。你可以换一张照片，或者改用手动输入。')
+      setStatus(t('暂时无法识别这张图片。你可以换一张照片，或者改用手动输入。'))
     } finally {
       setIsAnalyzing(false)
     }
@@ -501,12 +517,12 @@ function App() {
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
       const data = await response.json() as { items?: ParsedMealItem[] }
       if (!data.items?.length) {
-        setStatus('没有识别出食物。试试更具体的描述，例如"两个鸡蛋和一片吐司"。')
+        setStatus(t('没有识别出食物。试试更具体的描述，例如"两个鸡蛋和一片吐司"。'))
         return
       }
       setParsedItems(data.items)
     } catch {
-      setStatus('解析失败，请稍后再试，或改用其他录入方式。')
+      setStatus(t('解析失败，请稍后再试，或改用其他录入方式。'))
     } finally {
       setIsParsing(false)
     }
@@ -552,7 +568,7 @@ function App() {
 
   // ── Camera ───────────────────────────────────────────────────
   async function startCamera() {
-    if (!navigator.mediaDevices?.getUserMedia) { setStatus('当前浏览器不支持相机访问'); return }
+    if (!navigator.mediaDevices?.getUserMedia) { setStatus(t('当前浏览器不支持相机访问')); return }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
       streamRef.current = stream
@@ -561,9 +577,9 @@ function App() {
         await videoRef.current.play()
       }
       setCameraOn(true)
-      setStatus('相机已打开，把条码放进取景框')
+      setStatus(t('相机已打开，把条码放进取景框'))
     } catch {
-      setStatus('无法打开相机，请检查浏览器权限')
+      setStatus(t('无法打开相机，请检查浏览器权限'))
     }
   }
 
@@ -575,7 +591,7 @@ function App() {
 
   async function scanCameraFrame() {
     if (!videoRef.current || !window.BarcodeDetector) {
-      setStatus('这个浏览器不支持实时扫码，可在下方手动输入条码')
+      setStatus(t('这个浏览器不支持实时扫码，可在下方手动输入条码'))
       return
     }
     setIsScanning(true)
@@ -587,7 +603,7 @@ function App() {
         stopCamera()
         await lookupBarcode(codes[0].rawValue)
       } else {
-        setStatus('这一帧没扫到，靠近一点再试')
+        setStatus(t('这一帧没扫到，靠近一点再试'))
       }
     } finally {
       setIsScanning(false)
@@ -605,9 +621,9 @@ function App() {
   // ── Dashboard data ───────────────────────────────────────────
   const remaining  = calorieGoal - totals.calories
   const macroCards = [
-    { key: 'protein', label: '蛋白质', eaten: totals.protein, goal: goals.protein, color: MACRO_COLORS.protein },
-    { key: 'carbs',   label: '碳水',   eaten: totals.carbs,   goal: goals.carbs,   color: MACRO_COLORS.carbs },
-    { key: 'fat',     label: '脂肪',   eaten: totals.fat,     goal: goals.fat,     color: MACRO_COLORS.fat },
+    { key: 'protein', label: t('蛋白质'), eaten: totals.protein, goal: goals.protein, color: MACRO_COLORS.protein },
+    { key: 'carbs',   label: t('碳水'),   eaten: totals.carbs,   goal: goals.carbs,   color: MACRO_COLORS.carbs },
+    { key: 'fat',     label: t('脂肪'),   eaten: totals.fat,     goal: goals.fat,     color: MACRO_COLORS.fat },
   ]
 
   const hasTrendData = last7Days.some(d => (entriesByDate.get(d) ?? []).length > 0)
@@ -617,11 +633,12 @@ function App() {
     <main className="app-shell">
 
       {/* ── Onboarding / profile editing ── */}
-      {(profile === null || editingProfile) && (
+      {((profile === null && !setupSkipped) || editingProfile) && (
         <ProfileSetup
           profile={profile}
           onSave={handleSaveProfile}
           onCancel={profile ? () => setEditingProfile(false) : undefined}
+          onSkip={profile === null ? handleSkipSetup : undefined}
         />
       )}
 
@@ -639,20 +656,28 @@ function App() {
           <button
             type="button"
             className="topbar-profile"
+            onClick={() => switchLang(LANG === 'zh' ? 'en' : 'zh')}
+            aria-label={t('切换语言')}
+          >
+            {LANG === 'zh' ? 'English' : '中文'}
+          </button>
+          <button
+            type="button"
+            className="topbar-profile"
             onClick={() => setEditingProfile(true)}
-            aria-label="编辑个人信息与目标"
+            aria-label={t('编辑个人信息与目标')}
           >
             <Settings size={15} aria-hidden="true" />
-            {profile ? `${GOAL_LABELS[profile.goal].label} · ${calorieGoal} kcal` : '设置目标'}
+            {profile ? `${GOAL_LABELS[profile.goal].label} · ${calorieGoal} kcal` : t('设置目标')}
           </button>
         </div>
       </header>
 
       {/* ── Dashboard: hero + macro rings ── */}
-      <section className="dashboard" aria-label="今日总览">
+      <section className="dashboard" aria-label={t('今日总览')}>
         <div className="hero-card">
           <div className="hero-main">
-            <span className="hero-label">{remaining >= 0 ? '今天还可以吃' : '今天已超出'}</span>
+            <span className="hero-label">{remaining >= 0 ? t('今天还可以吃') : t('今天已超出')}</span>
             <div className="hero-number-row">
               <span className={`hero-number${remaining < 0 ? ' hero-number--over' : ''}`}>
                 {Math.abs(remaining)}
@@ -660,8 +685,8 @@ function App() {
               <span className="hero-unit">kcal</span>
             </div>
             <p className="hero-sub">
-              已摄入 <strong>{totals.calories}</strong> / 目标 {calorieGoal} kcal
-              {todayEntries.length === 0 && ' · 从下方添加第一餐'}
+              {t('已摄入')} <strong>{totals.calories}</strong> / {t('目标')} {calorieGoal} kcal
+              {todayEntries.length === 0 && t(' · 从下方添加第一餐')}
             </p>
           </div>
           <ProgressRing
@@ -686,7 +711,7 @@ function App() {
                   <span className="macro-card-value">{m.eaten}g</span>
                   <span className="macro-card-label">{m.label}</span>
                   <span className="macro-card-left">
-                    {left >= 0 ? `还差 ${left}g` : `超出 ${-left}g`}
+                    {left >= 0 ? t('还差 {n}g', { n: left }) : t('超出 {n}g', { n: -left })}
                   </span>
                 </div>
                 <ProgressRing
@@ -727,13 +752,13 @@ function App() {
           )}
 
           <div className={pendingFood || editingEntry ? 'hidden' : ''}>
-            <section className="add-food-section" aria-label="添加食物">
+            <section className="add-food-section" aria-label={t('添加食物')}>
 
               {/* Title + meal pills */}
               <div className="add-food-header">
-                <h2 className="add-food-title">添加食物</h2>
+                <h2 className="add-food-title">{t('添加食物')}</h2>
                 <div className="meal-pill-row">
-                  <span className="meal-pill-label">添加到</span>
+                  <span className="meal-pill-label">{t('添加到')}</span>
                   {MEAL_ORDER.map(m => (
                     <button
                       key={m}
@@ -749,10 +774,10 @@ function App() {
 
               {/* Quick-add strip — always shown when recent foods exist */}
               {recentFoods.length > 0 && (
-                <div className="quick-add-strip" aria-label="最近吃过的食物">
+                <div className="quick-add-strip" aria-label={t('最近吃过的食物')}>
                   <div className="quick-add-header">
                     <Clock size={13} aria-hidden="true" />
-                    <span>最近吃过，快速添加</span>
+                    <span>{t('最近吃过，快速添加')}</span>
                   </div>
                   <div className="quick-add-list">
                     {recentFoods.map(food => {
@@ -762,7 +787,7 @@ function App() {
                           <button
                             type="button"
                             className="chip-star"
-                            aria-label={isFav ? `取消收藏 ${food.name}` : `收藏 ${food.name}`}
+                            aria-label={isFav ? t('取消收藏 {name}', { name: food.name }) : t('收藏 {name}', { name: food.name })}
                             onClick={() => toggleFavorite(food.name)}
                           >
                             <Star size={12} fill={isFav ? 'currentColor' : 'none'} />
@@ -785,6 +810,7 @@ function App() {
 
               {/* Method cards — always visible; selected card gets --active, others --inactive */}
               <div className="method-cards">
+                {AI_AVAILABLE && (
                 <button
                   type="button"
                   className={`method-card${activeMethod === 'photo' ? ' method-card--active' : activeMethod !== null ? ' method-card--inactive' : ''}`}
@@ -792,10 +818,11 @@ function App() {
                 >
                   <div className="method-card-icon"><Camera size={18} aria-hidden="true" /></div>
                   <div className="method-card-text">
-                    <strong>拍照识别</strong>
-                    {activeMethod === null && <span>拍一张食物照片，先估算，再由你确认。</span>}
+                    <strong>{t('拍照识别')}</strong>
+                    {activeMethod === null && <span>{t('拍一张食物照片，先估算，再由你确认。')}</span>}
                   </div>
                 </button>
+                )}
                 <button
                   type="button"
                   className={`method-card${activeMethod === 'barcode' ? ' method-card--active' : activeMethod !== null ? ' method-card--inactive' : ''}`}
@@ -803,8 +830,8 @@ function App() {
                 >
                   <div className="method-card-icon"><QrCode size={18} aria-hidden="true" /></div>
                   <div className="method-card-text">
-                    <strong>扫条码</strong>
-                    {activeMethod === null && <span>适合蛋白粉、牛奶、酸奶、能量棒等包装食品。</span>}
+                    <strong>{t('扫条码')}</strong>
+                    {activeMethod === null && <span>{t('适合蛋白粉、牛奶、酸奶、能量棒等包装食品。')}</span>}
                   </div>
                 </button>
                 <button
@@ -814,8 +841,8 @@ function App() {
                 >
                   <div className="method-card-icon"><Search size={18} aria-hidden="true" /></div>
                   <div className="method-card-text">
-                    <strong>搜索食物</strong>
-                    {activeMethod === null && <span>查找鸡胸肉、米饭、牛奶等常见食物。</span>}
+                    <strong>{t('搜索食物')}</strong>
+                    {activeMethod === null && <span>{t('查找鸡胸肉、米饭、牛奶等常见食物。')}</span>}
                   </div>
                 </button>
                 <button
@@ -825,10 +852,11 @@ function App() {
                 >
                   <div className="method-card-icon"><Pencil size={18} aria-hidden="true" /></div>
                   <div className="method-card-text">
-                    <strong>手动输入</strong>
-                    {activeMethod === null && <span>适合自制餐、外卖或数据库找不到的食物。</span>}
+                    <strong>{t('手动输入')}</strong>
+                    {activeMethod === null && <span>{t('适合自制餐、外卖或数据库找不到的食物。')}</span>}
                   </div>
                 </button>
+                {AI_AVAILABLE && (
                 <button
                   type="button"
                   className={`method-card${activeMethod === 'describe' ? ' method-card--active' : activeMethod !== null ? ' method-card--inactive' : ''}`}
@@ -836,35 +864,41 @@ function App() {
                 >
                   <div className="method-card-icon"><MessageSquareText size={18} aria-hidden="true" /></div>
                   <div className="method-card-text">
-                    <strong>描述餐食</strong>
-                    {activeMethod === null && <span>用一句话描述吃了什么，AI 拆分成多条并估算营养。</span>}
+                    <strong>{t('描述餐食')}</strong>
+                    {activeMethod === null && <span>{t('用一句话描述吃了什么，AI 拆分成多条并估算营养。')}</span>}
                   </div>
                 </button>
+                )}
               </div>
+              {!AI_AVAILABLE && (
+                <p className="ai-off-note">
+                  {t('这个网页版没有连接 AI 服务，所以「拍照识别」和「描述餐食」在这里关闭；其余功能都可以用。')}
+                </p>
+              )}
 
               {/* ── Expanded: photo ── */}
               {activeMethod === 'photo' && (
                 <div className="method-expanded">
                   <div className="camera-stage">
                     {previewImage ? (
-                      <img src={previewImage} alt="食物照片预览" />
+                      <img src={previewImage} alt={t('食物照片预览')} />
                     ) : (
                       <div className="empty-camera">
                         <Utensils size={36} aria-hidden="true" />
-                        <span>拖入或选择一张食物照片</span>
+                        <span>{t('拖入或选择一张食物照片')}</span>
                       </div>
                     )}
                   </div>
                   {isAnalyzing && (
                     <div className="ai-banner ai-banner--loading">
                       <Sparkles size={15} aria-hidden="true" />
-                      <span>正在估算食物和营养...</span>
+                      <span>{t('正在估算食物和营养...')}</span>
                     </div>
                   )}
                   {!isAnalyzing && status && <p className="panel-status">{status}</p>}
                   <label className="file-action file-action--full">
                     <ImagePlus size={16} aria-hidden="true" />
-                    上传照片
+                    {t('上传照片')}
                     <input
                       accept="image/*"
                       type="file"
@@ -882,28 +916,28 @@ function App() {
                 <div className="method-expanded">
                   {cameraOn && (
                     <div className="camera-stage">
-                      <video ref={videoRef} playsInline muted aria-label="扫码相机画面" />
+                      <video ref={videoRef} playsInline muted aria-label={t('扫码相机画面')} />
                     </div>
                   )}
                   <div className="action-grid">
                     <button type="button" onClick={cameraOn ? scanCameraFrame : startCamera}>
                       <QrCode size={16} aria-hidden="true" />
-                      {cameraOn ? (isScanning ? '扫描中…' : '扫当前画面') : '打开相机扫码'}
+                      {cameraOn ? (isScanning ? t('扫描中…') : t('扫当前画面')) : t('打开相机扫码')}
                     </button>
                     {cameraOn && (
-                      <button className="secondary" onClick={stopCamera} type="button">关闭相机</button>
+                      <button className="secondary" onClick={stopCamera} type="button">{t('关闭相机')}</button>
                     )}
                   </div>
                   <div className="barcode-row">
                     <Search size={16} aria-hidden="true" />
                     <input
-                      aria-label="输入条码或二维码内容"
+                      aria-label={t('输入条码或二维码内容')}
                       onChange={event => setBarcode(event.target.value)}
                       onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void lookupBarcode() } }}
-                      placeholder="输入条码，例如 737628064502"
+                      placeholder={t('输入条码，例如 737628064502')}
                       value={barcode}
                     />
-                    <button onClick={() => void lookupBarcode()} type="button">查询</button>
+                    <button onClick={() => void lookupBarcode()} type="button">{t('查询')}</button>
                   </div>
                   {status && <p className="panel-status">{status}</p>}
                 </div>
@@ -921,7 +955,7 @@ function App() {
                       <input
                         type="text"
                         className="food-search-input"
-                        placeholder="搜索鸡胸肉、米饭、牛奶、香蕉..."
+                        placeholder={t('搜索鸡胸肉、米饭、牛奶、香蕉...')}
                         value={foodQuery}
                         onChange={e => handleFoodQueryChange(e.target.value)}
                         onFocus={() => foodResults.length > 0 && setShowResults(true)}
@@ -930,12 +964,12 @@ function App() {
                       />
                     </div>
                     {isSearching && (
-                      <p className="panel-status" style={{ padding: '8px 12px' }}>正在搜索食物数据库...</p>
+                      <p className="panel-status" style={{ padding: '8px 12px' }}>{t('正在搜索食物数据库...')}</p>
                     )}
                     {/* USDA is English-only — steer Chinese queries to the AI describe flow */}
-                    {!isSearching && /[一-鿿]/.test(foodQuery) && (
+                    {AI_AVAILABLE && !isSearching && /[一-鿿]/.test(foodQuery) && (
                       <div className="search-cjk-hint">
-                        <p>USDA 数据库只收录英文。中文直接用「描述餐食」，AI 会帮你查营养：</p>
+                        <p>{t('USDA 数据库只收录英文。中文直接用「描述餐食」，AI 会帮你查营养：')}</p>
                         <button
                           type="button"
                           onClick={() => {
@@ -948,13 +982,13 @@ function App() {
                           }}
                         >
                           <MessageSquareText size={14} aria-hidden="true" />
-                          用 AI 解析「{foodQuery.trim().slice(0, 12)}」
+                          {t('用 AI 解析「{q}」', { q: foodQuery.trim().slice(0, 12) })}
                         </button>
                       </div>
                     )}
                     {!isSearching && foodQuery.trim() && !/[一-鿿]/.test(foodQuery) && foodResults.length === 0 && showResults && (
                       <p className="panel-status" style={{ padding: '8px 12px' }}>
-                        没有找到相关食物。试试更简单的关键词，或者手动输入。
+                        {t('没有找到相关食物。试试更简单的关键词，或者手动输入。')}
                       </p>
                     )}
                     {showResults && foodResults.length > 0 && (
@@ -988,34 +1022,34 @@ function App() {
                 <div className="method-expanded">
                   <form className="manual-fields" onSubmit={handleManualSubmit} ref={formRef}>
                     <label>
-                      食物名称 *
-                      <input name="name" required placeholder="例如：鸡胸肉、牛肉饭、蛋白粉" />
+                      {t('食物名称 *')}
+                      <input name="name" required placeholder={t('例如：鸡胸肉、牛肉饭、蛋白粉')} />
                     </label>
                     <label>
-                      品牌（可选）
-                      <input name="brand" placeholder="可选，例如 MyProtein、星巴克" />
+                      {t('品牌（可选）')}
+                      <input name="brand" placeholder={t('可选，例如 MyProtein、星巴克')} />
                     </label>
                     <div className="fc-row fc-row--serving">
                       <label>
-                        每份量
+                        {t('每份量')}
                         <input name="servingSize" type="number" min="0.1" step="0.1" defaultValue={100} />
                       </label>
                       <label>
-                        单位
+                        {t('单位')}
                         <select name="servingUnit" defaultValue="g">
                           {MANUAL_UNITS.map(u => <option key={u} value={u}>{u}</option>)}
                         </select>
                       </label>
                     </div>
                     <div className="form-grid">
-                      <label>热量 kcal <input name="calories" type="number" min="0" placeholder="0" inputMode="numeric" /></label>
-                      <label>蛋白质 g <input name="protein" type="number" min="0" step="0.1" placeholder="0" inputMode="numeric" /></label>
-                      <label>碳水 g <input name="carbs" type="number" min="0" step="0.1" placeholder="0" inputMode="numeric" /></label>
-                      <label>脂肪 g <input name="fat" type="number" min="0" step="0.1" placeholder="0" inputMode="numeric" /></label>
+                      <label>{t('热量 kcal')} <input name="calories" type="number" min="0" placeholder="0" inputMode="numeric" /></label>
+                      <label>{t('蛋白质 g')} <input name="protein" type="number" min="0" step="0.1" placeholder="0" inputMode="numeric" /></label>
+                      <label>{t('碳水 g')} <input name="carbs" type="number" min="0" step="0.1" placeholder="0" inputMode="numeric" /></label>
+                      <label>{t('脂肪 g')} <input name="fat" type="number" min="0" step="0.1" placeholder="0" inputMode="numeric" /></label>
                     </div>
                     <button className="primary-submit" type="submit">
                       <CheckCircle2 size={17} aria-hidden="true" />
-                      下一步：确认食物
+                      {t('下一步：确认食物')}
                     </button>
                   </form>
                 </div>
@@ -1026,7 +1060,7 @@ function App() {
                 <div className="method-expanded">
                   <textarea
                     className="meal-describe-input"
-                    placeholder="例如：早餐吃了两个水煮蛋和一片全麦吐司，还喝了一杯牛奶"
+                    placeholder={t('例如：早餐吃了两个水煮蛋和一片全麦吐司，还喝了一杯牛奶')}
                     rows={3}
                     value={mealText}
                     onChange={e => setMealText(e.target.value)}
@@ -1039,13 +1073,13 @@ function App() {
                       disabled={isParsing || !mealText.trim()}
                     >
                       <Sparkles size={16} aria-hidden="true" />
-                      {isParsing ? '解析中…' : '解析餐食'}
+                      {isParsing ? t('解析中…') : t('解析餐食')}
                     </button>
                   </div>
                   {isParsing && (
                     <div className="ai-banner ai-banner--loading">
                       <Sparkles size={15} aria-hidden="true" />
-                      <span>正在识别食物并查询营养数据...</span>
+                      <span>{t('正在识别食物并查询营养数据...')}</span>
                     </div>
                   )}
                   {!isParsing && status && <p className="panel-status">{status}</p>}
@@ -1057,7 +1091,7 @@ function App() {
                             <div className="food-result-name">
                               {item.name}
                               <span className="food-result-brand"> · {item.quantity_description}</span>
-                              {item.source === 'estimated' && <span className="food-result-brand">（AI 估算）</span>}
+                              {item.source === 'estimated' && <span className="food-result-brand">{t('（AI 估算）')}</span>}
                             </div>
                             <div className="food-result-macros">
                               {Math.round(item.calories)} kcal · P {Math.round(item.protein_g)}g · C {Math.round(item.carbs_g)}g · F {Math.round(item.fat_g)}g
@@ -1067,7 +1101,7 @@ function App() {
                       </ul>
                       <button className="primary-submit" type="button" onClick={addParsedItems}>
                         <CheckCircle2 size={17} aria-hidden="true" />
-                        全部添加到{mealLabels[activeMeal]}（{parsedItems.length} 项）
+                        {t('全部添加到{meal}（{n} 项）', { meal: mealLabels[activeMeal], n: parsedItems.length })}
                       </button>
                     </>
                   )}
@@ -1080,12 +1114,12 @@ function App() {
 
         {/* ── Right column: feedback ── */}
         <aside className="right-column">
-          <section className="trends-panel" aria-label="近7天热量趋势">
+          <section className="trends-panel" aria-label={t('近7天热量趋势')}>
             <div className="section-title">
               <div className="section-icon"><BarChart3 size={18} aria-hidden="true" /></div>
               <div>
-                <h2>近7天趋势</h2>
-                <p>连续达标 {streakInfo.streak} 天 · 本周 {streakInfo.hitDays}/7 天</p>
+                <h2>{t('近7天趋势')}</h2>
+                <p>{t('连续达标 {s} 天 · 本周 {h}/7 天', { s: streakInfo.streak, h: streakInfo.hitDays })}</p>
               </div>
             </div>
             {hasTrendData ? (
@@ -1098,21 +1132,21 @@ function App() {
                   const over    = dayCals > calorieGoal * 1.2
                   return (
                     <div className="trend-col" key={date}>
-                      <div className="trend-bar-wrap" title={dayCals > 0 ? `${dayCals} kcal` : '无记录'}>
+                      <div className="trend-bar-wrap" title={dayCals > 0 ? `${dayCals} kcal` : t('无记录')}>
                         <div
                           className={`trend-bar${hit ? ' trend-bar--hit' : over ? ' trend-bar--over' : ''}`}
                           style={{ height: `${Math.max(pct, dayCals > 0 ? 4 : 0)}%` }}
                         />
                       </div>
                       <span className={`trend-label${isToday ? ' trend-label--today' : ''}`}>
-                        {isToday ? '今' : shortWeekday(date)}
+                        {isToday ? t('今') : shortWeekday(date)}
                       </span>
                     </div>
                   )
                 })}
               </div>
             ) : (
-              <p className="empty-list">记录几天后，这里会显示你的摄入趋势。</p>
+              <p className="empty-list">{t('记录几天后，这里会显示你的摄入趋势。')}</p>
             )}
           </section>
 
@@ -1120,14 +1154,14 @@ function App() {
             <div className="section-title">
               <div className="section-icon"><Apple size={18} aria-hidden="true" /></div>
               <div>
-                <h2>今天的食物</h2>
-                <p>{todayEntries.length > 0 ? `${todayEntries.length} 条记录` : '还没有记录'}</p>
+                <h2>{t('今天的食物')}</h2>
+                <p>{todayEntries.length > 0 ? t('{n} 条记录', { n: todayEntries.length }) : t('还没有记录')}</p>
               </div>
             </div>
 
             <div className="entry-list">
               {todayByMeal.length === 0 && (
-                <p className="empty-list">今天还没有记录。先添加一餐，热量和营养会在这里更新。</p>
+                <p className="empty-list">{t('今天还没有记录。先添加一餐，热量和营养会在这里更新。')}</p>
               )}
               {todayByMeal.map(({ meal, entries: mealEntries, subtotal }) => (
                 <div className="meal-group" key={meal}>
@@ -1162,7 +1196,7 @@ function App() {
                       </div>
                       <div className="entry-actions">
                         <button
-                          aria-label={`编辑 ${entry.name}`}
+                          aria-label={t('编辑 {name}', { name: entry.name })}
                           className="icon-button icon-button--edit"
                           onClick={() => startEdit(entry)}
                           type="button"
@@ -1171,12 +1205,12 @@ function App() {
                         </button>
                         {confirmDeleteId === entry.id ? (
                           <div className="delete-confirm">
-                            <button className="confirm-yes" onClick={() => removeEntry(entry.id)} type="button">删除</button>
-                            <button className="confirm-no" onClick={() => setConfirmDeleteId(null)} type="button">取消</button>
+                            <button className="confirm-yes" onClick={() => removeEntry(entry.id)} type="button">{t('删除')}</button>
+                            <button className="confirm-no" onClick={() => setConfirmDeleteId(null)} type="button">{t('取消')}</button>
                           </div>
                         ) : (
                           <button
-                            aria-label={`删除 ${entry.name}`}
+                            aria-label={t('删除 {name}', { name: entry.name })}
                             className="icon-button"
                             onClick={() => setConfirmDeleteId(entry.id)}
                             type="button"
