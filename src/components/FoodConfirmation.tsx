@@ -4,6 +4,7 @@ import type { FormEvent } from 'react'
 import type { LogEntry, MealType, PendingFood } from '../types'
 import { createLogEntry, updateLogEntry } from '../services/logService'
 import { todayDateKey } from '../types'
+import { t } from '../i18n'
 
 // ── Props ────────────────────────────────────────────────────
 
@@ -27,10 +28,10 @@ type Props = ConfirmCreate | ConfirmEdit
 // ── Constants ────────────────────────────────────────────────
 
 const MEAL_LABELS: Record<MealType, string> = {
-  breakfast: '早餐',
-  lunch:     '午餐',
-  dinner:    '晚餐',
-  snack:     '加餐',
+  breakfast: t('早餐'),
+  lunch:     t('午餐'),
+  dinner:    t('晚餐'),
+  snack:     t('加餐'),
 }
 
 const SERVING_UNITS = ['g', 'ml', 'piece', 'cup', 'tbsp', 'oz', 'serving']
@@ -123,17 +124,17 @@ export function FoodConfirmation(props: Props) {
       <div className="fc-header">
         <div>
           <h2 className="fc-title">
-            {props.mode === 'create' ? '确认这餐' : '编辑记录'}
+            {props.mode === 'create' ? t('确认这餐') : t('编辑记录')}
           </h2>
           <p className="fc-subtitle">
             {props.mode === 'create'
-              ? '保存前检查一下份量和营养，结果不会直接保存。'
-              : '修改后会更新今天的热量和营养统计。'}
+              ? t('保存前检查一下份量和营养，结果不会直接保存。')
+              : t('修改后会更新今天的热量和营养统计。')}
           </p>
         </div>
-        <button type="button" className="fc-back" onClick={onCancel} aria-label="返回">
+        <button type="button" className="fc-back" onClick={onCancel} aria-label={t('返回')}>
           <ChevronLeft size={16} />
-          {props.mode === 'create' ? '返回修改' : '取消'}
+          {props.mode === 'create' ? t('返回修改') : t('取消')}
         </button>
       </div>
 
@@ -151,19 +152,19 @@ export function FoodConfirmation(props: Props) {
         {/* Name + brand */}
         <div className="fc-row">
           <label className="fc-label--grow">
-            食物名称 *
-            <input name="name" required defaultValue={init.name} placeholder="食物名称" />
+            {t('食物名称 *')}
+            <input name="name" required defaultValue={init.name} placeholder={t('食物名称')} />
           </label>
           <label>
-            品牌（可选）
-            <input name="brand" defaultValue={init.brand} placeholder="品牌" />
+            {t('品牌（可选）')}
+            <input name="brand" defaultValue={init.brand} placeholder={t('品牌')} />
           </label>
         </div>
 
         {/* Serving */}
         <div className="fc-row fc-row--serving">
           <label>
-            每份量
+            {t('每份量')}
             <input
               name="servingSize"
               type="number"
@@ -173,7 +174,7 @@ export function FoodConfirmation(props: Props) {
             />
           </label>
           <label>
-            单位
+            {t('单位')}
             <select name="servingUnit" defaultValue={init.servingUnit}>
               {SERVING_UNITS.map(u => (
                 <option key={u} value={u}>{u}</option>
@@ -181,7 +182,7 @@ export function FoodConfirmation(props: Props) {
             </select>
           </label>
           <label>
-            份数
+            {t('份数')}
             <input
               name="quantity"
               type="number"
@@ -195,19 +196,19 @@ export function FoodConfirmation(props: Props) {
         {/* Nutrition */}
         <div className="fc-nutrition-grid">
           <label>
-            热量 (kcal)
+            {t('热量 (kcal)')}
             <input name="calories" type="number" min="0" defaultValue={init.calories} />
           </label>
           <label>
-            蛋白质 (g)
+            {t('蛋白质 (g)')}
             <input name="protein" type="number" min="0" step="0.1" defaultValue={init.protein} />
           </label>
           <label>
-            碳水 (g)
+            {t('碳水 (g)')}
             <input name="carbs" type="number" min="0" step="0.1" defaultValue={init.carbs} />
           </label>
           <label>
-            脂肪 (g)
+            {t('脂肪 (g)')}
             <input name="fat" type="number" min="0" step="0.1" defaultValue={init.fat} />
           </label>
         </div>
@@ -228,18 +229,18 @@ export function FoodConfirmation(props: Props) {
 
         {/* Date */}
         <label className="fc-date-label">
-          日期
+          {t('日期')}
           <input name="date" type="date" defaultValue={init.date} />
         </label>
 
         {/* Source tag */}
         <p className="fc-source-tag">
-          来源：{init.source === 'usda' ? 'USDA 数据库' : init.source === 'openfoodfacts' ? 'Open Food Facts' : init.source === 'photo' ? 'AI 识别' : '手动录入'}
+          {t('来源：')}{init.source === 'usda' ? t('USDA 数据库') : init.source === 'openfoodfacts' ? 'Open Food Facts' : init.source === 'photo' ? t('AI 识别') : t('手动录入')}
         </p>
 
         <button type="submit" className="fc-submit">
           <CheckCircle2 size={17} />
-          {props.mode === 'create' ? '保存到今天' : '保存修改'}
+          {props.mode === 'create' ? t('保存到今天') : t('保存修改')}
         </button>
       </form>
     </div>

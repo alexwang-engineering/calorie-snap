@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { MacroGoals } from '../types'
 
 // ── User profile types ───────────────────────────────────────
@@ -19,16 +20,16 @@ export interface UserProfile {
 }
 
 export const ACTIVITY_LABELS: Record<ActivityLevel, { label: string; hint: string }> = {
-  sedentary: { label: '久坐',   hint: '办公室工作，很少运动' },
-  light:     { label: '轻度',   hint: '每周运动 1–3 次' },
-  moderate:  { label: '中度',   hint: '每周运动 3–5 次' },
-  active:    { label: '高度',   hint: '几乎每天高强度训练' },
+  sedentary: { label: t('久坐'),   hint: t('办公室工作，很少运动') },
+  light:     { label: t('轻度'),   hint: t('每周运动 1–3 次') },
+  moderate:  { label: t('中度'),   hint: t('每周运动 3–5 次') },
+  active:    { label: t('高度'),   hint: t('几乎每天高强度训练') },
 }
 
 export const GOAL_LABELS: Record<GoalType, { label: string; hint: string }> = {
-  cut:      { label: '减脂', hint: '热量缺口约 15%' },
-  maintain: { label: '保持', hint: '维持当前体重' },
-  bulk:     { label: '增肌', hint: '热量盈余约 10%' },
+  cut:      { label: t('减脂'), hint: t('热量缺口约 15%') },
+  maintain: { label: t('保持'), hint: t('维持当前体重') },
+  bulk:     { label: t('增肌'), hint: t('热量盈余约 10%') },
 }
 
 const ACTIVITY_FACTORS: Record<ActivityLevel, number> = {
@@ -121,6 +122,6 @@ export function saveProfile(
 export function greetingForNow(name: string): string {
   const hour = new Date().getHours()
   const timeGreeting =
-    hour < 5 ? '夜深了' : hour < 11 ? '早上好' : hour < 14 ? '中午好' : hour < 18 ? '下午好' : '晚上好'
-  return name ? `${timeGreeting}，${name}` : timeGreeting
+    hour < 5 ? t('夜深了') : hour < 11 ? t('早上好') : hour < 14 ? t('中午好') : hour < 18 ? t('下午好') : t('晚上好')
+  return name ? `${timeGreeting}${t('，')}${name}` : timeGreeting
 }

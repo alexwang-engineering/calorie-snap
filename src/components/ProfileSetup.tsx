@@ -9,17 +9,20 @@ import {
   type Sex,
   type UserProfile,
 } from '../services/profileService'
+import { t } from '../i18n'
 
 type ProfileSetupProps = {
   // null = first run (onboarding, not dismissible); existing profile = editing
   profile: UserProfile | null
   onSave: (fields: Omit<UserProfile, 'createdAt' | 'updatedAt'>) => void
   onCancel?: () => void
+  // first run only: carry on with the default goals and no personal details
+  onSkip?: () => void
 }
 
 const SEX_OPTIONS: Array<{ value: Sex; label: string }> = [
-  { value: 'male',   label: '男' },
-  { value: 'female', label: '女' },
+  { value: 'male',   label: t('男') },
+  { value: 'female', label: t('女') },
 ]
 
 // Native (Capacitor) builds talk to the Mac-hosted AI proxy over LAN; the
@@ -28,7 +31,7 @@ const isNativePlatform = Boolean(
   (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.(),
 )
 
-export function ProfileSetup({ profile, onSave, onCancel }: ProfileSetupProps) {
+export function ProfileSetup({ profile, onSave, onCancel, onSkip }: ProfileSetupProps) {
   const isFirstRun = profile === null
 
   const [name, setName]         = useState(profile?.name ?? '')
@@ -90,29 +93,29 @@ export function ProfileSetup({ profile, onSave, onCancel }: ProfileSetupProps) {
   }
 
   return (
-    <div className="profile-overlay" role="dialog" aria-modal="true" aria-label="设置个人信息">
+    <div className="profile-overlay" role="dialog" aria-modal="true" aria-label={t('设置个人信息')}>
       <form className="profile-modal" onSubmit={handleSubmit}>
         <div className="profile-modal-head">
           <span className="profile-modal-mark"><Salad size={18} aria-hidden="true" /></span>
           <div>
-            <h2>{isFirstRun ? '欢迎使用 Calorie Snap' : '编辑个人信息'}</h2>
-            <p>{isFirstRun ? '花 30 秒告诉我们你的情况，热量和营养目标将为你量身计算。' : '修改后目标会立即重新计算。'}</p>
+            <h2>{isFirstRun ? t('欢迎使用 Calorie Snap') : t('编辑个人信息')}</h2>
+            <p>{isFirstRun ? t('花 30 秒告诉我们你的情况，热量和营养目标将为你量身计算。') : t('修改后目标会立即重新计算。')}</p>
           </div>
         </div>
 
         <label className="profile-field">
-          怎么称呼你（可选）
+          {t('怎么称呼你（可选）')}
           <input
             value={name}
             onChange={e => setName(e.target.value)}
-            placeholder="例如：小李"
+            placeholder={t('例如：小李')}
             maxLength={20}
           />
         </label>
 
         <div className="profile-field-row">
           <div className="profile-field">
-            <span className="profile-field-label">性别</span>
+            <span className="profile-field-label">{t('性别')}</span>
             <div className="profile-segment">
               {SEX_OPTIONS.map(opt => (
                 <button
@@ -127,7 +130,7 @@ export function ProfileSetup({ profile, onSave, onCancel }: ProfileSetupProps) {
             </div>
           </div>
           <label className="profile-field">
-            年龄
+            {t('年龄')}
             <input
               type="number" inputMode="numeric" min={10} max={100} required
               value={age} onChange={e => setAge(e.target.value)} placeholder="25"
@@ -137,14 +140,14 @@ export function ProfileSetup({ profile, onSave, onCancel }: ProfileSetupProps) {
 
         <div className="profile-field-row">
           <label className="profile-field">
-            身高 (cm)
+            {t('身高 (cm)')}
             <input
               type="number" inputMode="decimal" min={100} max={250} required
               value={heightCm} onChange={e => setHeightCm(e.target.value)} placeholder="175"
             />
           </label>
           <label className="profile-field">
-            体重 (kg)
+            {t('体重 (kg)')}
             <input
               type="number" inputMode="decimal" min={25} max={300} step="0.1" required
               value={weightKg} onChange={e => setWeightKg(e.target.value)} placeholder="65"
@@ -153,7 +156,7 @@ export function ProfileSetup({ profile, onSave, onCancel }: ProfileSetupProps) {
         </div>
 
         <div className="profile-field">
-          <span className="profile-field-label">日常活动量</span>
+          <span className="profile-field-label">{t('日常活动量')}</span>
           <div className="profile-option-grid">
             {(Object.keys(ACTIVITY_LABELS) as ActivityLevel[]).map(level => (
               <button
@@ -170,7 +173,7 @@ export function ProfileSetup({ profile, onSave, onCancel }: ProfileSetupProps) {
         </div>
 
         <div className="profile-field">
-          <span className="profile-field-label">目标</span>
+          <span className="profile-field-label">{t('目标')}</span>
           <div className="profile-option-grid profile-option-grid--three">
             {(Object.keys(GOAL_LABELS) as GoalType[]).map(g => (
               <button
@@ -188,11 +191,11 @@ export function ProfileSetup({ profile, onSave, onCancel }: ProfileSetupProps) {
 
         {isNativePlatform && (
           <label className="profile-field">
-            AI 服务器地址（Mac 的局域网 IP）
+            {t('AI 服务器地址（Mac 的局域网 IP）')}
             <input
               value={apiBase}
               onChange={e => setApiBase(e.target.value)}
-              placeholder="例如：http://172.20.10.6:5174"
+              placeholder={t('例如：http://172.20.10.6:5174')}
               inputMode="url"
               autoCapitalize="off"
               autoCorrect="off"
@@ -204,20 +207,23 @@ export function ProfileSetup({ profile, onSave, onCancel }: ProfileSetupProps) {
           <div className="profile-preview" aria-live="polite">
             <Sparkles size={14} aria-hidden="true" />
             <span>
-              每日目标 <strong>{previewGoals.calories} kcal</strong>
-              &nbsp;·&nbsp;蛋白 {previewGoals.protein}g
-              &nbsp;·&nbsp;碳水 {previewGoals.carbs}g
-              &nbsp;·&nbsp;脂肪 {previewGoals.fat}g
+              {t('每日目标')} <strong>{previewGoals.calories} kcal</strong>
+              &nbsp;·&nbsp;{t('蛋白')} {previewGoals.protein}g
+              &nbsp;·&nbsp;{t('碳水')} {previewGoals.carbs}g
+              &nbsp;·&nbsp;{t('脂肪')} {previewGoals.fat}g
             </span>
           </div>
         )}
 
         <div className="profile-modal-actions">
           {!isFirstRun && onCancel && (
-            <button type="button" className="profile-cancel" onClick={onCancel}>取消</button>
+            <button type="button" className="profile-cancel" onClick={onCancel}>{t('取消')}</button>
+          )}
+          {isFirstRun && onSkip && (
+            <button type="button" className="profile-cancel" onClick={onSkip}>{t('先用默认目标')}</button>
           )}
           <button type="submit" className="profile-save" disabled={!parsed.valid}>
-            {isFirstRun ? '开始记录' : '保存'}
+            {isFirstRun ? t('开始记录') : t('保存')}
           </button>
         </div>
       </form>

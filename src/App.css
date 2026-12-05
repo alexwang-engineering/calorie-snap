@@ -1956,3 +1956,11 @@ label {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Public web page: explains why the two AI entry methods are missing. */
+.ai-off-note {
+  margin: 12px 2px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
