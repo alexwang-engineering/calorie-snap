@@ -1,0 +1,141 @@
+import { saltFromSodium, type Nutrients } from '../domain/nutrition'
+
+/** A food from a database, always held per 100 g so labels can be coloured correctly. */
+export interface FoodItem {
+  name: string
+  brand?: string
+  source: 'openfoodfacts' | 'usda'
+  code?: string
+  per100g: Nutrients
+  portionGrams: number
+  portionLabel?: string
+  image?: string
+}
+
+type Fetch = typeof fetch
+const USDA_API_KEY = 'DEMO_KEY'
+
+const num = (v: unknown): number | undefined => {
+  const n = typeof v === 'string' ? parseFloat(v) : typeof v === 'number' ? v : NaN
+  return Number.isFinite(n) ? n : undefined
+}
+
+/** Grams in a serving string such as "1 serving (40 g)" or "200 g". */
+export function gramsFromServing(serving: unknown): number | undefined {
+  if (typeof serving !== 'string') return undefined
+  const match = serving.match(/(\d+(?:[.,]\d+)?)\s*g\b/i)
+  return match ? parseFloat(match[1].replace(',', '.')) : undefined
+}
+
+export function offProductToFood(product: Record<string, unknown>, code?: string): FoodItem | null {
+  const n = (product.nutriments ?? {}) as Record<string, unknown>
+  const kcal = num(n['energy-kcal_100g']) ?? (num(n['energy_100g']) !== undefined ? num(n['energy_100g'])! / 4.184 : undefined)
+  if (kcal === undefined) return null
+  const sodium = num(n['sodium_100g'])
+  const salt = num(n['salt_100g']) ?? (sodium === undefined ? undefined : saltFromSodium(sodium))
+  const name = String(product.product_name ?? '').trim()
+  if (!name) return null
+  const portion = num(product.serving_quantity) ?? gramsFromServing(product.serving_size)
+  return {
+    name,
+    brand: String(product.brands ?? '').split(',')[0]?.trim() || undefined,
+    source: 'openfoodfacts',
+    code: code ?? (typeof product.code === 'string' ? product.code : undefined),
+    per100g: {
+      kcal,
+      protein: num(n['proteins_100g']) ?? 0,
+      carbs: num(n['carbohydrates_100g']) ?? 0,
+      fat: num(n['fat_100g']) ?? 0,
+      sat: num(n['saturated-fat_100g']),
+      sugars: num(n['sugars_100g']),
+      salt,
+    },
+    portionGrams: portion && portion > 0 ? portion : 100,
+    portionLabel: typeof product.serving_size === 'string' ? product.serving_size : undefined,
+    image: typeof product.image_front_small_url === 'string' ? product.image_front_small_url : undefined,
+  }
+}
+
+interface UsdaFood {
+  description: string
+  brandOwner?: string
+  servingSize?: number
+  servingSizeUnit?: string
+  foodNutrients: Array<{ nutrientName: string; value: number; unitName?: string }>
+}
+
+/** USDA search results give nutrients per 100 g; sodium is in mg. */
+export function usdaToFood(food: UsdaFood): FoodItem {
+  const get = (...names: string[]) => food.foodNutrients.find(x => names.includes(x.nutrientName))?.value
+  const energy = food.foodNutrients.find(x => x.nutrientName === 'Energy' && (x.unitName ?? 'KCAL').toUpperCase() === 'KCAL')?.value ?? 0
+  const sodiumMg = get('Sodium, Na')
+  const servingG = food.servingSizeUnit?.toLowerCase() === 'g' ? food.servingSize : undefined
+  return {
+    name: food.description,
+    brand: food.brandOwner,
+    source: 'usda',
+    per100g: {
+      kcal: energy,
+      protein: get('Protein') ?? 0,
+      carbs: get('Carbohydrate, by difference') ?? 0,
+      fat: get('Total lipid (fat)') ?? 0,
+      sat: get('Fatty acids, total saturated'),
+      sugars: get('Total Sugars', 'Sugars, total including NLEA', 'Sugars, total'),
+      salt: sodiumMg === undefined ? undefined : saltFromSodium(sodiumMg / 1000),
+    },
+    portionGrams: servingG && servingG > 0 ? servingG : 100,
+  }
+}
+
+export interface SearchResult {
+  items: FoodItem[]
+  /** Sources that failed, so the screen can say so instead of showing an empty list as "no food". */
+  failed: Array<'openfoodfacts' | 'usda'>
+}
+
+export async function searchFoods(query: string, fetchFn: Fetch = fetch): Promise<SearchResult> {
+  const q = query.trim()
+  if (!q) return { items: [], failed: [] }
+  const off = fetchFn(
+    `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&json=1&page_size=8` +
+      '&fields=code,product_name,brands,nutriments,serving_size,serving_quantity,image_front_small_url',
+  ).then(async r => {
+    if (!r.ok) throw new Error(String(r.status))
+    const data = (await r.json()) as { products?: Array<Record<string, unknown>> }
+    return (data.products ?? []).map(p => offProductToFood(p)).filter((x): x is FoodItem => x !== null)
+  })
+  const usda = fetchFn(
+    `https://api.nal.usda.gov/fdc/v1/foods/search?query=${encodeURIComponent(q)}&pageSize=6&dataType=Survey%20(FNDDS),SR%20Legacy,Branded&api_key=${USDA_API_KEY}`,
+  ).then(async r => {
+    if (!r.ok) throw new Error(String(r.status))
+    const data = (await r.json()) as { foods?: UsdaFood[] }
+    return (data.foods ?? []).map(usdaToFood)
+  })
+  const [a, b] = await Promise.allSettled([off, usda])
+  const failed: SearchResult['failed'] = []
+  const items: FoodItem[] = []
+  if (a.status === 'fulfilled') items.push(...a.value)
+  else failed.push('openfoodfacts')
+  if (b.status === 'fulfilled') items.push(...b.value)
+  else failed.push('usda')
+  const seen = new Set<string>()
+  return {
+    failed,
+    items: items.filter(item => {
+      const key = `${item.brand ?? ''}|${item.name}`.toLowerCase()
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    }),
+  }
+}
+
+export async function lookupBarcode(code: string, fetchFn: Fetch = fetch): Promise<FoodItem | null> {
+  const response = await fetchFn(
+    `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json` +
+      '?fields=code,product_name,brands,nutriments,serving_size,serving_quantity,image_front_small_url',
+  )
+  if (!response.ok && response.status !== 404) throw new Error(String(response.status))
+  const data = (await response.json()) as { product?: Record<string, unknown> }
+  return data.product ? offProductToFood(data.product, code) : null
+}
