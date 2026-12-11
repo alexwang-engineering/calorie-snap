@@ -69,6 +69,32 @@ function migrateEntry(raw: Record<string, unknown>): LogEntry {
     barcode:     typeof raw.barcode === 'string' ? raw.barcode : undefined,
     createdAt,
     updatedAt:   typeof raw.updatedAt === 'string' ? raw.updatedAt : undefined,
+    sat:         optionalNumber(raw.sat),
+    sugars:      optionalNumber(raw.sugars),
+    salt:        optionalNumber(raw.salt),
+    grams:       optionalNumber(raw.grams),
+    per100g:     migratePer100g(raw.per100g),
+    code:        typeof raw.code === 'string' ? raw.code : undefined,
+  }
+}
+
+function optionalNumber(value: unknown): number | undefined {
+  return value === undefined || value === null || !Number.isFinite(Number(value)) ? undefined : Number(value)
+}
+
+function migratePer100g(value: unknown): LogEntry['per100g'] {
+  if (typeof value !== 'object' || value === null) return undefined
+  const v = value as Record<string, unknown>
+  const kcal = optionalNumber(v.kcal)
+  if (kcal === undefined) return undefined
+  return {
+    kcal,
+    protein: optionalNumber(v.protein) ?? 0,
+    carbs: optionalNumber(v.carbs) ?? 0,
+    fat: optionalNumber(v.fat) ?? 0,
+    sat: optionalNumber(v.sat),
+    sugars: optionalNumber(v.sugars),
+    salt: optionalNumber(v.salt),
   }
 }
 

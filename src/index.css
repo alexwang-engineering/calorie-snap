@@ -1,59 +1,44 @@
-:root {
-  --ink: #111c18;
-  --ink-2: #2c3c35;
-  --muted: #697870;
-  --line: #ddd6cb;
-  --line-2: #e8e2d8;
-  --paper: #ffffff;
-  --page: #f0ece4;
-  --green: #0c6035;
-  --green-vivid: #19c068;
-  --green-light: #ddf2e8;
-  --green-mid: #0f8044;
-  --coral: #e8402a;
-  --coral-light: #fdecea;
-  --amber: #b86e10;
-  --radius: 12px;
-  --shadow-sm: 0 1px 3px rgba(10,20,15,0.07), 0 4px 14px rgba(10,20,15,0.08);
-  --shadow-md: 0 2px 8px rgba(10,20,15,0.07), 0 12px 32px rgba(10,20,15,0.12);
-  --shadow-lg: 0 4px 16px rgba(10,20,15,0.08), 0 24px 56px rgba(10,20,15,0.16);
+@import '@fontsource/archivo/latin-400.css';
+@import '@fontsource/archivo/latin-600.css';
+@import '@fontsource/archivo/latin-700.css';
+@import '@fontsource/archivo/latin-800.css';
 
-  font-family:
-    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-    sans-serif;
+/* Black and white with the UK front-of-pack colours as the only accents. */
+:root {
+  --ink: #111111;
+  --ink-2: #3d3d3d;
+  --muted: #5f5f5a;
+  --line: #e1e1dc;
+  --line-2: #ececea;
+  --paper: #ffffff;
+  --page: #ffffff;
+  --wash: #f2f2ef;
+  --low: #17713c;
+  --med: #f0a800;
+  --high: #d3302a;
+
+  /* Names kept for the goal setup sheet. */
+  --brand: #111111;
+  --green: #111111;
+  --green-mid: #17713c;
+  --green-light: #f2f2ef;
+  --radius: 12px;
+  --shadow-sm: none;
+  --shadow-lg: 0 24px 48px -24px rgba(0, 0, 0, 0.35);
+
+  font-family: Archivo, system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
   font-size: 16px;
   line-height: 1.45;
   color: var(--ink);
   background: var(--page);
   font-synthesis: none;
-  text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 
-* {
-  box-sizing: border-box;
-}
-
-body {
-  min-width: 320px;
-  min-height: 100svh;
-  margin: 0;
-}
-
-button,
-input {
-  letter-spacing: 0;
-}
-
-button:focus-visible,
-input:focus-visible,
-.file-action:focus-within {
-  outline: 2.5px solid rgba(29, 92, 58, 0.35);
-  outline-offset: 2px;
-}
-
-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.52;
-}
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100svh; }
+button, input, textarea, select { font: inherit; color: inherit; }
+h1, h2, h3, p { margin: 0; }
+:focus-visible { outline: 3px solid var(--med); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

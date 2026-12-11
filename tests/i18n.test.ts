@@ -5,7 +5,9 @@ import { ENGLISH_KEYS, t } from '../src/i18n'
 const SOURCES = [
   'src/App.tsx',
   'src/components/ProfileSetup.tsx',
-  'src/components/FoodConfirmation.tsx',
+  'src/ui/Label.tsx',
+  'src/ui/FoodSheet.tsx',
+  'src/ui/meals.ts',
   'src/services/profileService.ts',
 ]
 

@@ -37,6 +37,14 @@ export interface LogEntry {
   quantity?:    number   // user multiplier (how many servings), default 1
 
   meal:        MealType  // kept as 'meal' (not renamed) for compat
+
+  // Added in the December 2026 redesign; optional so older entries still load.
+  sat?:        number    // saturates in the portion, g
+  sugars?:     number    // total sugars in the portion, g
+  salt?:       number    // salt in the portion, g
+  grams?:      number    // portion weight, g
+  per100g?:    { kcal: number; protein: number; carbs: number; fat: number; sat?: number; sugars?: number; salt?: number }
+  code?:       string    // barcode from Open Food Facts
   date?:       string    // 'YYYY-MM-DD', optional for compat with old data
 
   image?:      string
