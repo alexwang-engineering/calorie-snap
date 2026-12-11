@@ -7,10 +7,10 @@
 > 🚧 **Work in progress** — under active development, not medical or dietary
 > advice. See [`docs/ROADMAP.md`](docs/ROADMAP.md) for known limitations and next steps.
 
-A mobile-first React/TypeScript food tracker with natural-language meal logging,
-Anthropic tool calling and source-grounded nutrition lookup through Open Food
-Facts. It can run as a web/PWA experience and is packaged for Electron,
-Capacitor iOS and Android targets.
+A mobile-first React/TypeScript food tracker built around the UK front-of-pack
+nutrition label. Food data comes from Open Food Facts and USDA FoodData Central;
+an Anthropic tool-calling workflow turns a typed meal or a photo into foods.
+It runs as a web/PWA app and is packaged for Electron, Capacitor iOS and Android.
 
 ## Try it in your browser
 
@@ -28,17 +28,25 @@ To use the AI methods, run the app locally with your own key as described below.
 
 ## What it does
 
-- Track today's meals, calories, protein, carbs, and fat.
-- Add food manually when there is no barcode.
-- Take/upload a food photo and save it with the meal entry.
-- Scan a barcode or QR image when the browser supports `BarcodeDetector`.
-- Look up packaged food nutrition through Open Food Facts.
-- Describe a meal in natural language and review the AI-generated foods,
-  quantities, calories and macros before saving.
-- Store entries locally in `localStorage` for a fast first version with no backend.
-- Use the interface in English or Chinese (`src/i18n.ts`); a test checks that
-  every interface string has an English translation.
-- Skip the set-up screen and start with standard goals, then set personal goals later.
+- **Today**: calories left against your goal, and the day's energy, fat,
+  saturates, sugars and salt as a percentage of the adult reference intakes.
+- **Your usual**: foods you log often become tiles; hold one to log your usual
+  portion again, tap to change the portion first, undo from the message.
+- **Add**: search Open Food Facts and USDA FoodData Central together (the app
+  says if one of them is not answering), scan or type a barcode, copy the
+  per-100 g column from a pack, or use the AI photo and describe options.
+- **Food sheet**: portion stepper and the front-of-pack label, coloured low,
+  medium or high by the UK criteria per 100 g (per portion above 100 g).
+- **Week**: 7 days against your goal, daily averages against the reference
+  intakes, and the foods you logged most.
+- Goals from the Mifflin-St Jeor equation with standard activity factors.
+- Entries stay in your own browser (`localStorage`); no account.
+- English or Chinese (`src/i18n.ts`); a test checks every interface string
+  has an English translation.
+
+Sources for the label rules and reference intakes:
+[Front-of-pack nutrition labelling guidance (DHSC/FSA, 2016)](https://www.gov.uk/government/publications/front-of-pack-nutrition-labelling-guidance)
+and the reference intakes in Retained Regulation (EU) No 1169/2011, Annex XIII.
 
 ## AI workflow
 
