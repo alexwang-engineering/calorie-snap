@@ -26,6 +26,84 @@ that need the AI proxy (photo and "describe a meal") are switched off there.
 Barcode lookup, food search, manual entry, goals and the 7-day trend all work.
 To use the AI methods, run the app locally with your own key as described below.
 
+## A tour on a phone
+
+Real screenshots of the [web version](https://alexwang-engineering.github.io/calorie-snap/)
+on a 390 × 844 phone screen. The six days before today were filled with sample
+entries for these pictures; today's porridge was found through the real search
+and logged with the real food sheet.
+
+### Set-up
+
+Name (optional), sex, age, height, weight, activity and goal. The daily goal
+comes from the Mifflin-St Jeor equation with a standard activity factor, and is
+shown before you start. Everything stays on the device, and the step can be
+skipped.
+
+<table>
+<tr>
+<td width="33%"><img src="docs/screenshots/setup.jpg" alt="Set-up screen: name, sex, age, height, weight, daily activity and goal, with Skip for now and Start"></td>
+<td width="33%"><img src="docs/screenshots/setup-goal.jpg" alt="The same screen filled in, showing the daily goal: 1970 kcal, protein 109 g, carbs 260 g, fat 55 g"></td>
+<td width="33%"><img src="docs/screenshots/today-empty.jpg" alt="Today with nothing logged: 1,970 kcal left and an empty front-of-pack label"></td>
+</tr>
+</table>
+
+### Today
+
+One big number, calories left, then the day so far as a UK front-of-pack label:
+energy, fat, saturates, sugars and salt as a share of an adult's reference
+intake. **Your usual** turns foods you log often into tiles for the chosen meal:
+hold one to log your usual portion again, tap to change the portion first.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/today.jpg" alt="Today: 1,320 kcal left of 1,970, the front-of-pack label at 33% energy, and the usual-food tiles for breakfast"></td>
+<td width="50%"><img src="docs/screenshots/eaten-today.jpg" alt="Eaten today, by meal: porridge oats 150 kcal at breakfast, a chicken salad sandwich at lunch and an apple as a snack, each with its traffic-light strip"></td>
+</tr>
+</table>
+
+### Adding food
+
+Search asks Open Food Facts (UK packaged food) and USDA FoodData Central at the
+same time, and says so when one of them is not answering. The food sheet shows
+the portion and the label for that portion, coloured low, medium or high by the
+UK criteria per 100 g.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/search.jpg" alt="Searching for porridge oats: results from Open Food Facts with their kcal per 100 g and traffic-light strips, and a note that USDA is not answering"></td>
+<td width="50%"><img src="docs/screenshots/food-sheet.jpg" alt="Food sheet for Quaker porridge oats: 40 g portion, 150 kcal, fat 3.2 g medium (amber), saturates, sugars and salt low (green), and Add to Breakfast"></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/barcode.jpg" alt="Barcode: type a barcode number and look it up, or scan with the camera"></td>
+<td><img src="docs/screenshots/by-hand.jpg" alt="By hand: copy the per 100 g column from the back of the pack, leaving blank what you don't know"></td>
+</tr>
+</table>
+
+Photo and Describe use the AI meal parser, which needs the app's own server, so
+on the static web page they are switched off and the page says so.
+
+### Week
+
+Seven days against the goal, with today striped because it is not over, then
+the daily averages against the reference intakes and the foods logged most.
+The wording stays gentle: an occasional bigger day is normal.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/week.jpg" alt="Last 7 days: a bar for each day against the 1970 kcal goal line, today striped"></td>
+<td width="50%"><img src="docs/screenshots/week-averages.jpg" alt="Daily averages against the reference intakes (energy 1493 kcal, 75%) and the foods logged most this week"></td>
+</tr>
+</table>
+
+### 中文
+
+The whole interface is also in Chinese; it follows the browser's language, and
+the switch is in the top bar.
+
+<img src="docs/screenshots/chinese.jpg" width="300" alt="The Today screen in Chinese">
+
+
 ## What it does
 
 - **Today**: calories left against your goal, and the day's energy, fat,
