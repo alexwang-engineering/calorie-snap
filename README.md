@@ -88,6 +88,8 @@ on the static web page they are switched off and the page says so.
 Seven days against the goal, with today striped because it is not over, then
 the daily averages against the reference intakes and the foods logged most.
 The wording stays gentle: an occasional bigger day is normal.
+Below that, **Your data** saves a backup file, restores one, or exports the
+log as a CSV spreadsheet.
 
 <table>
 <tr>
@@ -119,6 +121,9 @@ the switch is in the top bar.
   intakes, and the foods you logged most.
 - Goals from the Mifflin-St Jeor equation with standard activity factors.
 - Entries stay in your own browser (`localStorage`); no account.
+- **Your data** (end of the Week tab): download a backup file and restore it on
+  another phone or after clearing the browser. Restoring only adds entries
+  that are missing. There is also a CSV export for spreadsheets.
 - English or Chinese (`src/i18n.ts`); a test checks every interface string
   has an English translation.
 

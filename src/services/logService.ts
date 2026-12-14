@@ -27,7 +27,7 @@ function migrateMeal(raw: unknown): MealType {
  * Conservative: never throws, always returns something usable.
  * Old fields are preserved; new fields get safe defaults if absent.
  */
-function migrateEntry(raw: Record<string, unknown>): LogEntry {
+export function migrateEntry(raw: Record<string, unknown>): LogEntry {
   const name      = typeof raw.name === 'string' && raw.name ? raw.name : 'Unknown food'
   const calories  = Number.isFinite(Number(raw.calories))  ? Number(raw.calories)  : 0
   const protein   = Number.isFinite(Number(raw.protein))   ? Number(raw.protein)   : 0

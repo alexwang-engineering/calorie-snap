@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import './App.css'
 import { DATE_LOCALE, LANG, switchLang, t } from './i18n'
 import { createLogEntry, loadEntries, saveEntries } from './services/logService'
+import { backupFileName, buildBackup, entriesToCsv, mergeEntries, parseBackup } from './services/backup'
 import { computeGoals, loadProfile, saveProfile, type UserProfile } from './services/profileService'
 import { lookupBarcode, searchFoods, type FoodItem } from './services/foodData'
 import { REFERENCE_INTAKE, totals, type Nutrients } from './domain/nutrition'
@@ -122,6 +123,18 @@ export default function App() {
 
   const undo = (id: string) => { setEntries(list => list.filter(e => e.id !== id)); setToast({ text: t('已撤销') }) }
   const remove = (id: string) => { setEntries(list => list.filter(e => e.id !== id)); setToast({ text: t('已删除') }) }
+  const restore = (text: string) => {
+    const parsed = parseBackup(text)
+    if (!parsed.ok) {
+      setToast({ text: parsed.reason === 'newer-version' ? t('这个备份来自更新的版本，请先更新应用。') : t('这不是 Calorie Snap 的备份文件。') })
+      return
+    }
+    const { entries: merged, added } = mergeEntries(entries, parsed.entries)
+    if (added) setEntries(merged)
+    const profileRestored = profile === null && parsed.profile !== null
+    if (profileRestored) setProfile(saveProfile(parsed.profile!, parsed.profile))
+    setToast({ text: added || profileRestored ? t('已恢复 {n} 条记录', { n: added }) : t('备份里的记录都已经在了') })
+  }
 
   const needsSetup = profile === null && !skipped
   if (needsSetup || editingProfile) {
@@ -156,7 +169,10 @@ export default function App() {
         ) : tab === 'add' ? (
           <Add onPick={setPending} onAddFixed={(p, m) => { add(p, p.fixed!, undefined, m) }} meal={meal} />
         ) : (
-          <Week entries={entries} goal={goal} today={today} />
+          <>
+            <Week entries={entries} goal={goal} today={today} />
+            <YourData entries={entries} profile={profile} onRestore={restore} />
+          </>
         )}
       </main>
 
@@ -512,6 +528,51 @@ function Describe({ onAdd }: { onAdd: (p: Pending) => void }) {
   )
 }
 
+// ── Your data: backup, restore and spreadsheet export ─────────────
+
+function download(name: string, type: string, body: string) {
+  const url = URL.createObjectURL(new Blob([body], { type }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+function YourData({ entries, profile, onRestore }: { entries: LogEntry[]; profile: UserProfile | null; onRestore: (text: string) => void }) {
+  const file = useRef<HTMLInputElement>(null)
+  const days = new Set(entries.map(entryDay)).size
+  return (
+    <section aria-labelledby="data-title">
+      <h2 id="data-title">{t('你的数据')}</h2>
+      <p className="gentle">
+        {t('记录只保存在这个浏览器里。存一份备份，换手机或清理浏览器以后可以恢复。')}
+      </p>
+      <p className="fine">{t('{n} 条记录，{days} 天', { n: entries.length, days })}</p>
+      <div className="data-actions">
+        <button type="button" className="chip" disabled={entries.length === 0 && !profile}
+          onClick={() => download(backupFileName('json'), 'application/json', JSON.stringify(buildBackup(entries, profile), null, 1))}>
+          {t('下载备份')}
+        </button>
+        <button type="button" className="chip" disabled={entries.length === 0}
+          onClick={() => download(backupFileName('csv'), 'text/csv;charset=utf-8', '\uFEFF' + entriesToCsv(entries))}>
+          {t('导出表格 (CSV)')}
+        </button>
+        <button type="button" className="chip" onClick={() => file.current?.click()}>{t('从备份恢复')}</button>
+        <input ref={file} type="file" accept=".json,application/json" hidden aria-hidden="true" tabIndex={-1}
+          onChange={async e => {
+            const f = e.currentTarget.files?.[0]
+            e.currentTarget.value = ''
+            if (f) onRestore(await f.text())
+          }} />
+      </div>
+      <p className="fine">{t('恢复只会补上缺少的记录，不会覆盖或删除现有的记录。')}</p>
+    </section>
+  )
+}
+
 // ── Week ──────────────────────────────────────────────────────────────
 
 function Week({ entries, goal, today }: { entries: LogEntry[]; goal: number; today: string }) {
@@ -559,7 +620,7 @@ function Week({ entries, goal, today }: { entries: LogEntry[]; goal: number; tod
       {top.length ? (
         <>
           <h3>{t('这周最常吃')}</h3>
-          <ul className="plain">{top.map(([name, c]) => <li key={name}><span>{name}</span><span>{t('{n} 次', { n: c })}</span></li>)}</ul>
+          <ul className="plain">{top.map(([name, c]) => <li key={name}><span>{name}</span><span>{c === 1 ? t('1 次') : t('{n} 次', { n: c })}</span></li>)}</ul>
         </>
       ) : null}
     </section>
