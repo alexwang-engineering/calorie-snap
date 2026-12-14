@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import './App.css'
 import { DATE_LOCALE, LANG, switchLang, t } from './i18n'
-import { createLogEntry, loadEntries, saveEntries } from './services/logService'
+import { createLogEntry, loadEntries, saveEntries, updateLogEntry } from './services/logService'
 import { backupFileName, buildBackup, entriesToCsv, mergeEntries, parseBackup } from './services/backup'
 import { computeGoals, loadProfile, saveProfile, type UserProfile } from './services/profileService'
 import { lookupBarcode, searchFoods, type FoodItem } from './services/foodData'
@@ -49,6 +49,7 @@ export default function App() {
   const mealPickedAt = useRef(0)
   const setMeal = useCallback((m: MealType) => { mealPickedAt.current = Date.now(); setMealState(m) }, [])
   const [pending, setPending] = useState<Pending | null>(null)
+  const [editing, setEditing] = useState<{ entry: LogEntry; meal: MealType } | null>(null)
   const [toast, setToast] = useState<{ text: string; undoId?: string } | null>(null)
 
   useEffect(() => { saveEntries(entries) }, [entries])
@@ -121,6 +122,18 @@ export default function App() {
     }, e.grams, meal)
   }
 
+  const saveEdit = (entry: LogEntry, portion: Nutrients, grams: number | undefined, mealType: MealType) => {
+    const patch: Partial<LogEntry> = { meal: mealType }
+    if (entry.per100g && grams !== undefined) {
+      Object.assign(patch, {
+        calories: Math.round(portion.kcal), protein: round1(portion.protein), carbs: round1(portion.carbs), fat: round1(portion.fat),
+        sat: opt(portion.sat), sugars: opt(portion.sugars), salt: opt(portion.salt, 2), grams, amount: `${grams} g`,
+      })
+    }
+    setEntries(list => list.map(e => e.id === entry.id ? updateLogEntry(e, patch) : e))
+    setToast({ text: t('已更新：{name}', { name: entry.name }) })
+  }
+
   const undo = (id: string) => { setEntries(list => list.filter(e => e.id !== id)); setToast({ text: t('已撤销') }) }
   const remove = (id: string) => { setEntries(list => list.filter(e => e.id !== id)); setToast({ text: t('已删除') }) }
   const restore = (text: string) => {
@@ -165,12 +178,13 @@ export default function App() {
         {tab === 'today' ? (
           <Today goal={goal} day={day} entries={todayEntries} usual={usual} meal={meal} onMeal={setMeal} onUsual={logUsual}
             onOpenUsual={e => setPending({ name: e.name, brand: e.brand, source: e.source, per100g: e.per100g, grams: e.grams, code: e.code })}
-            onRemove={remove} onAdd={() => setTab('add')} hasProfile={profile !== null} />
+            onRemove={remove} onAdd={() => setTab('add')} hasProfile={profile !== null}
+            onEdit={e => setEditing({ entry: e, meal: e.meal })} />
         ) : tab === 'add' ? (
           <Add onPick={setPending} onAddFixed={(p, m) => { add(p, p.fixed!, undefined, m) }} meal={meal} />
         ) : (
           <>
-            <Week entries={entries} goal={goal} today={today} />
+            <Week entries={entries} goal={goal} today={today} onEdit={e => setEditing({ entry: e, meal: e.meal })} onRemove={remove} />
             <YourData entries={entries} profile={profile} onRestore={restore} />
           </>
         )}
@@ -187,6 +201,18 @@ export default function App() {
       {pending ? (
         <FoodSheet pending={pending} meal={meal} onMeal={setMeal} onClose={() => setPending(null)}
           onSave={(portion, grams) => { add(pending, portion, grams, meal); setPending(null); setTab('today') }} />
+      ) : null}
+
+      {editing ? (
+        <FoodSheet
+          pending={{
+            name: editing.entry.name, brand: editing.entry.brand, source: editing.entry.source, code: editing.entry.code,
+            per100g: editing.entry.per100g, grams: editing.entry.grams,
+            fixed: { kcal: editing.entry.calories, protein: editing.entry.protein, carbs: editing.entry.carbs, fat: editing.entry.fat, sat: editing.entry.sat, sugars: editing.entry.sugars, salt: editing.entry.salt },
+          }}
+          meal={editing.meal} onMeal={m => setEditing({ ...editing, meal: m })} onClose={() => setEditing(null)}
+          saveLabel={t('保存修改')}
+          onSave={(portion, grams) => { saveEdit(editing.entry, portion, grams, editing.meal); setEditing(null) }} />
       ) : null}
 
       <div className="toast-wrap" role="status" aria-live="polite">
@@ -207,10 +233,10 @@ function opt(v: number | undefined, digits = 1) { return v === undefined ? undef
 
 // ── Today ─────────────────────────────────────────────────────────────
 
-function Today({ goal, day, entries, usual, meal, onMeal, onUsual, onOpenUsual, onRemove, onAdd, hasProfile }: {
+function Today({ goal, day, entries, usual, meal, onMeal, onUsual, onOpenUsual, onRemove, onAdd, hasProfile, onEdit }: {
   goal: number; day: ReturnType<typeof totals>; entries: LogEntry[]; usual: Array<{ entry: LogEntry; count: number }>
   meal: MealType; onMeal: (m: MealType) => void; onUsual: (e: LogEntry) => void; onOpenUsual: (e: LogEntry) => void
-  onRemove: (id: string) => void; onAdd: () => void; hasProfile: boolean
+  onRemove: (id: string) => void; onAdd: () => void; hasProfile: boolean; onEdit: (e: LogEntry) => void
 }) {
   const left = Math.round(goal - day.kcal)
   const missingNote = Object.keys(day.missing).length > 0
@@ -259,29 +285,40 @@ function Today({ goal, day, entries, usual, meal, onMeal, onUsual, onOpenUsual, 
 
       <section aria-labelledby="meals-title">
         <h2 id="meals-title">{t('今天吃了什么')}</h2>
-        {entries.length === 0 ? <p className="empty">{t('还没有记录。')}</p> : MEALS.map(([k, n]) => {
-          const list = entries.filter(e => e.meal === k)
-          if (!list.length) return null
-          return (
-            <div key={k} className="meal">
-              <h3>{n}<span>{Math.round(list.reduce((s, e) => s + e.calories, 0))} kcal</span></h3>
-              <ul>
-                {list.map(e => (
-                  <li key={e.id}>
-                    <div>
-                      <b>{e.name}</b>
-                      <small>{[e.brand, e.grams ? `${e.grams} g` : e.amount].filter(Boolean).join(', ')}</small>
-                      <LevelDots per100g={e.per100g} portionGrams={e.grams} />
-                    </div>
-                    <span className="kcal">{e.calories}</span>
-                    <button type="button" className="icon-btn" onClick={() => onRemove(e.id)} aria-label={t('删除 {name}', { name: e.name })}>×</button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )
-        })}
+        {entries.length === 0 ? <p className="empty">{t('还没有记录。')}</p> : <MealList entries={entries} onEdit={onEdit} onRemove={onRemove} />}
       </section>
+    </>
+  )
+}
+
+/** The day's entries grouped by meal; tap one to change it, × to delete it. */
+function MealList({ entries, onEdit, onRemove, level = 3 }: { entries: LogEntry[]; onEdit: (e: LogEntry) => void; onRemove: (id: string) => void; level?: 3 | 4 }) {
+  const Heading = level === 4 ? 'h4' : 'h3'
+  return (
+    <>
+      {MEALS.map(([k, n]) => {
+        const list = entries.filter(e => e.meal === k)
+        if (!list.length) return null
+        return (
+          <div key={k} className="meal">
+            <Heading>{n}<span>{Math.round(list.reduce((s, e) => s + e.calories, 0))} kcal</span></Heading>
+            <ul>
+              {list.map(e => (
+                <li key={e.id}>
+                  <button type="button" className="entry" onClick={() => onEdit(e)}
+                    aria-label={t('{name}，{kcal} 千卡。点一下改份量或餐次。', { name: e.name, kcal: e.calories })}>
+                    <b>{e.name}</b>
+                    <small>{[e.brand, e.grams ? `${e.grams} g` : e.amount].filter(Boolean).join(', ')}</small>
+                    <LevelDots per100g={e.per100g} portionGrams={e.grams} />
+                  </button>
+                  <span className="kcal">{e.calories}</span>
+                  <button type="button" className="icon-btn" onClick={() => onRemove(e.id)} aria-label={t('删除 {name}', { name: e.name })}>×</button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
+      })}
     </>
   )
 }
@@ -575,7 +612,8 @@ function YourData({ entries, profile, onRestore }: { entries: LogEntry[]; profil
 
 // ── Week ──────────────────────────────────────────────────────────────
 
-function Week({ entries, goal, today }: { entries: LogEntry[]; goal: number; today: string }) {
+function Week({ entries, goal, today, onEdit, onRemove }: { entries: LogEntry[]; goal: number; today: string; onEdit: (e: LogEntry) => void; onRemove: (id: string) => void }) {
+  const [picked, setPicked] = useState<string | null>(null)
   const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); return localKey(d) })
   const byDay = days.map(key => {
     const list = entries.filter(e => entryDay(e) === key)
@@ -592,18 +630,29 @@ function Week({ entries, goal, today }: { entries: LogEntry[]; goal: number; tod
     <section aria-labelledby="week-title">
       <h2 id="week-title">{t('最近 7 天')}</h2>
       <p className="gentle">
-        {logged.length === 0 ? t('记录几天以后，这里会出现你的一周。') : t('有记录的 {n} 天里，{near} 天在目标的 10% 以内。偶尔多吃一天很正常。', { n: logged.length, near })}
+        {logged.length === 0 ? t('记录几天以后，这里会出现你的一周。') : logged.length === 1 ? (near ? t('有记录的这 1 天在目标的 10% 以内。') : t('有记录的这 1 天不在目标的 10% 以内。偶尔多吃一天很正常。')) : t('有记录的 {n} 天里，{near} 天在目标的 10% 以内。偶尔多吃一天很正常。', { n: logged.length, near })}
       </p>
-      <div className="bars" role="img" aria-label={byDay.map(d => `${d.key}: ${Math.round(d.total.kcal)} kcal`).join(', ')}>
-        <i className="bars__goal" style={{ bottom: `${(goal / max) * 100}%` }}><span>{t('目标')} {goal}</span></i>
+      <div className="bars" role="group" aria-label={t('每天的热量，点一下看那天吃了什么')}>
+        <i className="bars__goal" style={{ bottom: `${(goal / max) * 100}%` }} aria-hidden="true"><span>{t('目标')} {goal}</span></i>
         {byDay.map(d => (
-          <div key={d.key} className={'bar' + (d.key === today ? ' is-today' : '')}>
+          <button key={d.key} type="button" className={'bar' + (d.key === today ? ' is-today' : '') + (d.key === picked ? ' is-picked' : '')}
+            aria-pressed={d.key === picked} onClick={() => setPicked(d.key === picked ? null : d.key)}>
             <b style={{ height: `${(d.total.kcal / max) * 100}%` }} />
             <small>{new Date(d.key + 'T12:00').toLocaleDateString(DATE_LOCALE, { weekday: 'short' })}</small>
-          </div>
+            <span className="sr-only">{`, ${new Date(d.key + 'T12:00').toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'long' })}, ${Math.round(d.total.kcal)} kcal`}</span>
+          </button>
         ))}
       </div>
-      <p className="fine">{t('今天还没结束，所以今天的柱子短。平均值不算今天。')}</p>
+      <p className="fine">{t('今天还没结束，所以今天的柱子短。平均值不算今天。点一根柱子，看那天吃了什么。')}</p>
+      {picked ? (() => {
+        const d = byDay.find(x => x.key === picked)!
+        return (
+          <div className="day-detail">
+            <h3>{new Date(picked + 'T12:00').toLocaleDateString(DATE_LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })}<span>{Math.round(d.total.kcal)} kcal</span></h3>
+            {d.list.length ? <MealList entries={d.list} onEdit={onEdit} onRemove={onRemove} level={4} /> : <p className="empty">{t('这天没有记录。')}</p>}
+          </div>
+        )
+      })() : null}
       {logged.length ? (
         <>
           <h3>{t('每天平均，和参考摄入量比')}</h3>
