@@ -42,7 +42,11 @@ export default function App() {
   const [skipped, setSkipped] = useState(() => localStorage.getItem(SETUP_SKIPPED_KEY) === '1')
   const [editingProfile, setEditingProfile] = useState(false)
   const [tab, setTab] = useState<Tab>('today')
-  const [meal, setMeal] = useState<MealType>(mealForNow)
+  const [meal, setMealState] = useState<MealType>(mealForNow)
+  // A meal picked by hand sticks for a while; otherwise the default follows the
+  // clock, so an app left open since breakfast does not log dinner as breakfast.
+  const mealPickedAt = useRef(0)
+  const setMeal = useCallback((m: MealType) => { mealPickedAt.current = Date.now(); setMealState(m) }, [])
   const [pending, setPending] = useState<Pending | null>(null)
   const [toast, setToast] = useState<{ text: string; undoId?: string } | null>(null)
 
@@ -53,8 +57,31 @@ export default function App() {
     return () => clearTimeout(id)
   }, [toast])
 
+  // "Today" moves on at midnight even if the app is left open (a PWA on a phone
+  // often is), and is re-checked whenever the app comes back to the front.
+  const [today, setToday] = useState(() => localKey(new Date()))
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>
+    const refresh = () => {
+      setToday(localKey(new Date()))
+      if (Date.now() - mealPickedAt.current > 30 * 60_000) setMealState(mealForNow())
+      clearTimeout(timer)
+      const next = new Date()
+      next.setHours(24, 0, 1, 0)
+      timer = setTimeout(refresh, next.getTime() - Date.now())
+    }
+    const onVisible = () => { if (document.visibilityState === 'visible') refresh() }
+    refresh()
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', refresh)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [])
+
   const goal = profile ? computeGoals(profile).calories : DEFAULT_GOALS.calories
-  const today = localKey(new Date())
   const todayEntries = useMemo(() => entries.filter(e => entryDay(e) === today), [entries, today])
   const day = useMemo(() => totals(todayEntries.map(asNutrients)), [todayEntries])
 
@@ -74,7 +101,7 @@ export default function App() {
       name: p.name, brand: p.brand, source: p.source, meal: mealType,
       calories: Math.round(portion.kcal), protein: round1(portion.protein), carbs: round1(portion.carbs), fat: round1(portion.fat),
       sat: opt(portion.sat), sugars: opt(portion.sugars), salt: opt(portion.salt, 2),
-      grams, per100g: p.per100g, code: p.code, date: today,
+      grams, per100g: p.per100g, code: p.code, date: localKey(new Date()),
       amount: grams ? `${grams} g` : undefined,
     })
     setEntries(list => [...list, entry])
@@ -113,7 +140,7 @@ export default function App() {
       <header className="top">
         <div>
           <h1 className="brand">Calorie Snap</h1>
-          <p className="date">{new Date().toLocaleDateString(DATE_LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <p className="date">{new Date(`${today}T12:00:00`).toLocaleDateString(DATE_LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
         </div>
         <div className="top__actions">
           <button type="button" className="chip" onClick={() => switchLang(LANG === 'zh' ? 'en' : 'zh')}>{LANG === 'zh' ? 'English' : '中文'}</button>
