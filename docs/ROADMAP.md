@@ -2,25 +2,39 @@
 
 ## Known limitations
 
-- No backend, login or cloud sync: entries live in `localStorage` on one device.
-- Photos are held as object URLs for the current browser session, not durable
-  uploaded assets.
+- No backend, login or cloud sync: entries live in `localStorage` on one
+  device. **Your data** in the Week tab can download a backup file and restore
+  it on another device, but nothing syncs on its own.
+- Photos are only used to estimate a meal; the app does not keep them.
 - Barcode lookup only covers products present in Open Food Facts.
 - Camera access and barcode scanning depend on browser support (the native
   `BarcodeDetector` is not universal) and on a secure context, so manual
   barcode entry stays as a fallback.
-- The interface is Chinese-facing; code and documentation are in English.
+- Food search calls USDA FoodData Central from the browser with the public
+  `DEMO_KEY`, which USDA rate-limits per IP address. When USDA stops answering,
+  the app says so and keeps the Open Food Facts results.
+- The photo and "describe a meal" methods need the local AI proxy, so they are
+  switched off on the public web page.
 - AI meal parsing returns editable suggestions, not medical-grade nutrition data.
+
+## Done
+
+- English and Chinese interface, following the browser, with a switch in the
+  top bar.
+- Generic food search over Open Food Facts and USDA FoodData Central together.
+- 7-day view against the goal, with each day's foods one tap away.
+- Change or delete any entry from the past week.
+- Backup, restore and CSV export.
 
 ## Next steps
 
-1. **Durable photos** — store images in IndexedDB, later in object storage.
-2. **Generic food search** — add USDA FoodData Central through the server proxy
-   so its API key is never exposed to the client.
-3. **Backend and sync** — user accounts and cloud sync behind the existing
+1. **USDA key behind the proxy** — route USDA search through the server proxy
+   with a real key, so heavy use does not hit the `DEMO_KEY` limit.
+2. **Backend and sync** — user accounts and cloud sync behind the existing
    proxy boundary.
-4. **Scanning fallback** — add a library decoder such as ZXing where
+3. **Scanning fallback** — add a library decoder such as ZXing where
    `BarcodeDetector` is unavailable.
-5. **Goals and history** — weekly trends and search over past entries.
-6. **End-to-end tests** — Playwright journeys for manual add, delete and the
-   barcode fallback, alongside the existing Vitest unit suite.
+4. **Longer history** — search over past entries and views beyond 7 days.
+5. **End-to-end tests** — Playwright journeys for manual add, edit, delete,
+   backup and restore and the barcode fallback, alongside the existing Vitest
+   unit suite.
