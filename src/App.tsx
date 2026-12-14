@@ -5,6 +5,7 @@ import { createLogEntry, loadEntries, saveEntries, updateLogEntry } from './serv
 import { backupFileName, buildBackup, entriesToCsv, mergeEntries, parseBackup } from './services/backup'
 import { computeGoals, loadProfile, saveProfile, type UserProfile } from './services/profileService'
 import { lookupBarcode, searchFoods, type FoodItem } from './services/foodData'
+import { createDetector, type Detector } from './services/barcodeScanner'
 import { REFERENCE_INTAKE, totals, type Nutrients } from './domain/nutrition'
 import { DEFAULT_GOALS, type LogEntry, type MealType } from './types'
 import { ProfileSetup } from './components/ProfileSetup'
@@ -441,12 +442,17 @@ function Barcode({ onPick }: { onPick: (p: Pending) => void }) {
     }
   }
   const startCamera = async () => {
-    if (!navigator.mediaDevices?.getUserMedia || !window.BarcodeDetector) { setMsg(t('这个浏览器不支持实时扫码，可以直接输入条码数字。')); return }
+    if (!navigator.mediaDevices?.getUserMedia) { setMsg(t('这个浏览器不支持实时扫码，可以直接输入条码数字。')); return }
+    let detector: Detector
+    try {
+      setMsg(t('正在准备扫码…'))
+      detector = await createDetector()
+      setMsg('')
+    } catch { setMsg(t('扫码组件没能加载，可以直接输入条码数字。')); return }
     try {
       stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
       if (video.current) { video.current.srcObject = stream.current; await video.current.play() }
       setCamera(true)
-      const detector = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] })
       const tick = async () => {
         if (!video.current || !stream.current) return
         const codes = await detector.detect(video.current).catch(() => [])
