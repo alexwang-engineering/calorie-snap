@@ -7,9 +7,8 @@
   it on another device, but nothing syncs on its own.
 - Photos are only used to estimate a meal; the app does not keep them.
 - Barcode lookup only covers products present in Open Food Facts.
-- Camera access and barcode scanning depend on browser support (the native
-  `BarcodeDetector` is not universal) and on a secure context, so manual
-  barcode entry stays as a fallback.
+- The camera scanner needs camera permission and a secure context (HTTPS or
+  localhost); typing the barcode number always works.
 - Food search calls USDA FoodData Central from the browser with the public
   `DEMO_KEY`, which USDA rate-limits per IP address. When USDA stops answering,
   the app says so and keeps the Open Food Facts results.
@@ -25,6 +24,8 @@
 - 7-day view against the goal, with each day's foods one tap away.
 - Change or delete any entry from the past week.
 - Backup, restore and CSV export.
+- Camera scanning in browsers without a native `BarcodeDetector` (Safari,
+  Firefox), through a ZXing WebAssembly build loaded only when the camera opens.
 
 ## Next steps
 
@@ -32,9 +33,7 @@
    with a real key, so heavy use does not hit the `DEMO_KEY` limit.
 2. **Backend and sync** — user accounts and cloud sync behind the existing
    proxy boundary.
-3. **Scanning fallback** — add a library decoder such as ZXing where
-   `BarcodeDetector` is unavailable.
-4. **Longer history** — search over past entries and views beyond 7 days.
-5. **End-to-end tests** — Playwright journeys for manual add, edit, delete,
+3. **Longer history** — search over past entries and views beyond 7 days.
+4. **End-to-end tests** — Playwright journeys for manual add, edit, delete,
    backup and restore and the barcode fallback, alongside the existing Vitest
    unit suite.

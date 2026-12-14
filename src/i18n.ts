@@ -243,6 +243,8 @@ const EN: Record<string, string> = {
   "没有找到。试试更简单的词，或者手动输入。": "No match. Try a simpler word, or enter it by hand.",
   "Open Food Facts 里没有这个条码。可以手动输入营养信息。": "This barcode is not in Open Food Facts. You can enter the label by hand.",
   "这个浏览器不支持实时扫码，可以直接输入条码数字。": "This browser cannot scan live. Type the barcode number instead.",
+  "正在准备扫码…": "Getting the scanner ready…",
+  "扫码组件没能加载，可以直接输入条码数字。": "The scanner could not load. Type the barcode number instead.",
   "条码数字": "Barcode number",
   "查找": "Look up",
   "用相机扫码": "Scan with camera",

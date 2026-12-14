@@ -162,7 +162,7 @@ development benchmark, not a clinical accuracy claim.
 
 - Packaged food barcode data: [Open Food Facts API v2](https://openfoodfacts.github.io/openfoodfacts-server/api/ref-v2/).
 - Broader food nutrition search for a future backend: [USDA FoodData Central API](https://fdc.nal.usda.gov/api-guide).
-- Browser-native scanning: [MDN BarcodeDetector](https://developer.mozilla.org/en-US/docs/Web/API/BarcodeDetector). This API is not universal, so the app includes manual barcode input as a fallback.
+- Scanning: the browser's own [BarcodeDetector](https://developer.mozilla.org/en-US/docs/Web/API/BarcodeDetector) where it can read EAN-13 (Chrome on Android), otherwise the [barcode-detector](https://github.com/Sec-ant/barcode-detector) ZXing WebAssembly build of the same API (Safari, Firefox). The `.wasm` file is served by the app and loaded only when the camera opens. Typing the number always works.
 
 ## Run locally
 
