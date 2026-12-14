@@ -54,11 +54,17 @@ One big number, calories left, then the day so far as a UK front-of-pack label:
 energy, fat, saturates, sugars and salt as a share of an adult's reference
 intake. **Your usual** turns foods you log often into tiles for the chosen meal:
 hold one to log your usual portion again, tap to change the portion first.
+Tap anything under **Eaten today** to change its portion or move it to
+another meal.
 
 <table>
 <tr>
 <td width="50%"><img src="docs/screenshots/today.jpg" alt="Today: 1,320 kcal left of 1,970, the front-of-pack label at 33% energy, and the usual-food tiles for breakfast"></td>
 <td width="50%"><img src="docs/screenshots/eaten-today.jpg" alt="Eaten today, by meal: porridge oats 150 kcal at breakfast, a chicken salad sandwich at lunch and an apple as a snack, each with its traffic-light strip"></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/edit-entry.jpg" alt="Changing a logged chicken salad sandwich: the food sheet at 190 g with its label, the meal chips and a Save changes button"></td>
+<td width="50%"></td>
 </tr>
 </table>
 
@@ -88,6 +94,7 @@ on the static web page they are switched off and the page says so.
 Seven days against the goal, with today striped because it is not over, then
 the daily averages against the reference intakes and the foods logged most.
 The wording stays gentle: an occasional bigger day is normal.
+Tap a bar to see that day's food, and change or delete any of it.
 Below that, **Your data** saves a backup file, restores one, or exports the
 log as a CSV spreadsheet.
 
@@ -95,6 +102,10 @@ log as a CSV spreadsheet.
 <tr>
 <td width="50%"><img src="docs/screenshots/week.jpg" alt="Last 7 days: a bar for each day against the 1970 kcal goal line, today striped"></td>
 <td width="50%"><img src="docs/screenshots/week-averages.jpg" alt="Daily averages against the reference intakes (energy 1493 kcal, 75%) and the foods logged most this week"></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/week-day.jpg" alt="Sunday's bar picked: below the chart, Sunday 13 December at 1377 kcal with breakfast, lunch and dinner listed"></td>
+<td width="50%"><img src="docs/screenshots/your-data.jpg" alt="Your data: 22 entries over 7 days, with Download backup, Export spreadsheet (CSV) and Restore from backup buttons"></td>
 </tr>
 </table>
 
