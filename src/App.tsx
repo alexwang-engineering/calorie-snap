@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import './App.css'
 import { DATE_LOCALE, LANG, switchLang, t } from './i18n'
-import { createLogEntry, loadEntries, saveEntries } from './services/logService'
+import { createLogEntry, loadEntries, saveEntries, updateLogEntry } from './services/logService'
 import { computeGoals, loadProfile, saveProfile, type UserProfile } from './services/profileService'
 import { lookupBarcode, searchFoods, type FoodItem } from './services/foodData'
 import { REFERENCE_INTAKE, totals, type Nutrients } from './domain/nutrition'
@@ -48,6 +48,7 @@ export default function App() {
   const mealPickedAt = useRef(0)
   const setMeal = useCallback((m: MealType) => { mealPickedAt.current = Date.now(); setMealState(m) }, [])
   const [pending, setPending] = useState<Pending | null>(null)
+  const [editing, setEditing] = useState<{ entry: LogEntry; meal: MealType } | null>(null)
   const [toast, setToast] = useState<{ text: string; undoId?: string } | null>(null)
 
   useEffect(() => { saveEntries(entries) }, [entries])
@@ -120,6 +121,18 @@ export default function App() {
     }, e.grams, meal)
   }
 
+  const saveEdit = (entry: LogEntry, portion: Nutrients, grams: number | undefined, mealType: MealType) => {
+    const patch: Partial<LogEntry> = { meal: mealType }
+    if (entry.per100g && grams !== undefined) {
+      Object.assign(patch, {
+        calories: Math.round(portion.kcal), protein: round1(portion.protein), carbs: round1(portion.carbs), fat: round1(portion.fat),
+        sat: opt(portion.sat), sugars: opt(portion.sugars), salt: opt(portion.salt, 2), grams, amount: `${grams} g`,
+      })
+    }
+    setEntries(list => list.map(e => e.id === entry.id ? updateLogEntry(e, patch) : e))
+    setToast({ text: t('已更新：{name}', { name: entry.name }) })
+  }
+
   const undo = (id: string) => { setEntries(list => list.filter(e => e.id !== id)); setToast({ text: t('已撤销') }) }
   const remove = (id: string) => { setEntries(list => list.filter(e => e.id !== id)); setToast({ text: t('已删除') }) }
 
@@ -152,7 +165,8 @@ export default function App() {
         {tab === 'today' ? (
           <Today goal={goal} day={day} entries={todayEntries} usual={usual} meal={meal} onMeal={setMeal} onUsual={logUsual}
             onOpenUsual={e => setPending({ name: e.name, brand: e.brand, source: e.source, per100g: e.per100g, grams: e.grams, code: e.code })}
-            onRemove={remove} onAdd={() => setTab('add')} hasProfile={profile !== null} />
+            onRemove={remove} onAdd={() => setTab('add')} hasProfile={profile !== null}
+            onEdit={e => setEditing({ entry: e, meal: e.meal })} />
         ) : tab === 'add' ? (
           <Add onPick={setPending} onAddFixed={(p, m) => { add(p, p.fixed!, undefined, m) }} meal={meal} />
         ) : (
@@ -173,6 +187,18 @@ export default function App() {
           onSave={(portion, grams) => { add(pending, portion, grams, meal); setPending(null); setTab('today') }} />
       ) : null}
 
+      {editing ? (
+        <FoodSheet
+          pending={{
+            name: editing.entry.name, brand: editing.entry.brand, source: editing.entry.source, code: editing.entry.code,
+            per100g: editing.entry.per100g, grams: editing.entry.grams,
+            fixed: { kcal: editing.entry.calories, protein: editing.entry.protein, carbs: editing.entry.carbs, fat: editing.entry.fat, sat: editing.entry.sat, sugars: editing.entry.sugars, salt: editing.entry.salt },
+          }}
+          meal={editing.meal} onMeal={m => setEditing({ ...editing, meal: m })} onClose={() => setEditing(null)}
+          saveLabel={t('保存修改')}
+          onSave={(portion, grams) => { saveEdit(editing.entry, portion, grams, editing.meal); setEditing(null) }} />
+      ) : null}
+
       <div className="toast-wrap" role="status" aria-live="polite">
         {toast ? (
           <div className="toast">
@@ -191,10 +217,10 @@ function opt(v: number | undefined, digits = 1) { return v === undefined ? undef
 
 // ── Today ─────────────────────────────────────────────────────────────
 
-function Today({ goal, day, entries, usual, meal, onMeal, onUsual, onOpenUsual, onRemove, onAdd, hasProfile }: {
+function Today({ goal, day, entries, usual, meal, onMeal, onUsual, onOpenUsual, onRemove, onAdd, hasProfile, onEdit }: {
   goal: number; day: ReturnType<typeof totals>; entries: LogEntry[]; usual: Array<{ entry: LogEntry; count: number }>
   meal: MealType; onMeal: (m: MealType) => void; onUsual: (e: LogEntry) => void; onOpenUsual: (e: LogEntry) => void
-  onRemove: (id: string) => void; onAdd: () => void; hasProfile: boolean
+  onRemove: (id: string) => void; onAdd: () => void; hasProfile: boolean; onEdit: (e: LogEntry) => void
 }) {
   const left = Math.round(goal - day.kcal)
   const missingNote = Object.keys(day.missing).length > 0
@@ -252,11 +278,12 @@ function Today({ goal, day, entries, usual, meal, onMeal, onUsual, onOpenUsual, 
               <ul>
                 {list.map(e => (
                   <li key={e.id}>
-                    <div>
+                    <button type="button" className="entry" onClick={() => onEdit(e)}
+                      aria-label={t('{name}，{kcal} 千卡。点一下改份量或餐次。', { name: e.name, kcal: e.calories })}>
                       <b>{e.name}</b>
                       <small>{[e.brand, e.grams ? `${e.grams} g` : e.amount].filter(Boolean).join(', ')}</small>
                       <LevelDots per100g={e.per100g} portionGrams={e.grams} />
-                    </div>
+                    </button>
                     <span className="kcal">{e.calories}</span>
                     <button type="button" className="icon-btn" onClick={() => onRemove(e.id)} aria-label={t('删除 {name}', { name: e.name })}>×</button>
                   </li>

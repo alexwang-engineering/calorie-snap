@@ -283,6 +283,8 @@ const EN: Record<string, string> = {
   "营养标签": "Nutrition label",
   "AI 估算": "AI estimate",
   "关闭": "Close",
+  "{name}，{kcal} 千卡。点一下改份量或餐次。": "{name}, {kcal} kcal. Tap to change the portion or meal.",
+  "已更新：{name}": "Updated: {name}",
   "份量": "Portion",
   "减少": "Less",
   "克数": "Grams",

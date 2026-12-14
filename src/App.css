@@ -80,6 +80,9 @@
 .meal li:first-child { border-top: 0; }
 .meal li b { display: block; font-weight: 600; }
 .meal li small { color: var(--muted); font-size: 14px; }
+.meal li .entry { all: unset; display: block; cursor: pointer; border-radius: 8px; min-width: 0; }
+.meal li .entry:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.meal li .entry:focus-visible { outline: 3px solid var(--med); outline-offset: 2px; }
 .kcal { font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* ── Add ─────────────────────────────────────────────── */
