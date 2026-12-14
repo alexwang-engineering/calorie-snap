@@ -74,7 +74,7 @@ export function computeGoals(profile: UserProfile): MacroGoals {
 
 const PROFILE_KEY = 'calorie-snap-profile'
 
-function isValidProfile(raw: unknown): raw is UserProfile {
+export function isValidProfile(raw: unknown): raw is UserProfile {
   if (raw === null || typeof raw !== 'object') return false
   const p = raw as Record<string, unknown>
   return (

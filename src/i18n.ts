@@ -280,6 +280,7 @@ const EN: Record<string, string> = {
   "盐": "Salt",
   "这周最常吃": "Most logged this week",
   "{n} 次": "{n} times",
+  "1 次": "once",
   "低": "Low",
   "中": "Medium",
   "高": "High",
@@ -296,6 +297,18 @@ const EN: Record<string, string> = {
   "颜色按英国包装正面标签的每 100 克标准判断；百分比是成年人参考摄入量的比例。": "Colours follow the UK front-of-pack per 100 g criteria; percentages are of an adult's reference intake.",
   "AI 估算没有饱和脂肪、糖和盐的数据，所以标签不上色。": "AI estimates have no saturates, sugars or salt, so the label is not coloured.",
   "加到{meal}": "Add to {meal}",
+  // your data
+  "你的数据": "Your data",
+  "记录只保存在这个浏览器里。存一份备份，换手机或清理浏览器以后可以恢复。": "Your log is stored only in this browser. Keep a backup so you can restore it on a new phone or after clearing the browser.",
+  "{n} 条记录，{days} 天": "{n} entries over {days} days",
+  "下载备份": "Download backup",
+  "导出表格 (CSV)": "Export spreadsheet (CSV)",
+  "从备份恢复": "Restore from backup",
+  "恢复只会补上缺少的记录，不会覆盖或删除现有的记录。": "Restoring only adds missing entries. It never overwrites or deletes what is already here.",
+  "这个备份来自更新的版本，请先更新应用。": "This backup comes from a newer version. Please update the app first.",
+  "这不是 Calorie Snap 的备份文件。": "This is not a Calorie Snap backup file.",
+  "已恢复 {n} 条记录": "Restored {n} entries",
+  "备份里的记录都已经在了": "Everything in the backup is already here",
 }
 
 export function t(zh: string, vars?: Record<string, string | number>): string {

@@ -88,6 +88,8 @@ on the static web page they are switched off and the page says so.
 Seven days against the goal, with today striped because it is not over, then
 the daily averages against the reference intakes and the foods logged most.
 The wording stays gentle: an occasional bigger day is normal.
+Below that, **Your data** saves a backup file, restores one, or exports the
+log as a CSV spreadsheet.
 
 <table>
 <tr>
@@ -116,9 +118,15 @@ the switch is in the top bar.
 - **Food sheet**: portion stepper and the front-of-pack label, coloured low,
   medium or high by the UK criteria per 100 g (per portion above 100 g).
 - **Week**: 7 days against your goal, daily averages against the reference
-  intakes, and the foods you logged most.
+  intakes, and the foods you logged most. Tap a day's bar to see what you
+  ate that day.
+- **Fix a mistake**: tap any logged food (today or earlier in the week) to
+  change its portion or move it to another meal; × deletes it.
 - Goals from the Mifflin-St Jeor equation with standard activity factors.
 - Entries stay in your own browser (`localStorage`); no account.
+- **Your data** (end of the Week tab): download a backup file and restore it on
+  another phone or after clearing the browser. Restoring only adds entries
+  that are missing. There is also a CSV export for spreadsheets.
 - English or Chinese (`src/i18n.ts`); a test checks every interface string
   has an English translation.
 
