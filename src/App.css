@@ -156,6 +156,11 @@
 .year__day--today { outline: 1.5px solid var(--muted); outline-offset: -1.5px; }
 .year .fine { margin-top: 6px; }
 .months th, .months td { padding: 7px 0; }
+.months-head { display: flex; justify-content: space-between; align-items: center; gap: 6px 12px; flex-wrap: wrap; margin: 20px 0 8px; }
+.main .months-head h3 { margin: 0; }
+.months-show { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.months-show select { border: 2px solid var(--ink); border-radius: 10px; padding: 6px 8px; min-height: 40px; font-size: 15px; font-weight: 600; color: var(--ink); background: var(--paper); }
+.months-show select:focus-visible { outline: 3px solid var(--med); outline-offset: 2px; }
 .months thead th { font-size: 12px; font-weight: 700; color: var(--muted); text-align: right; }
 .months thead th:first-child { text-align: left; }
 .months td, .months thead th { padding-left: 8px; white-space: nowrap; }

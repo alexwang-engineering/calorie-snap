@@ -96,6 +96,12 @@ export default function App() {
     return m
   }, [entries])
   const earliest = useMemo(() => [...kcalByDay.keys()].sort()[0] ?? null, [kcalByDay])
+  // Each day's nutrient totals, for the month-by-month history.
+  const totalsByDay = useMemo(() => {
+    const lists = new Map<string, Nutrients[]>()
+    for (const e of entries) lists.set(entryDay(e), [...(lists.get(entryDay(e)) ?? []), asNutrients(e)])
+    return new Map([...lists].map(([k, list]) => [k, totals(list)]))
+  }, [entries])
   const day = useMemo(() => totals(todayEntries.map(asNutrients)), [todayEntries])
 
   const usual = useMemo(() => {
@@ -222,7 +228,7 @@ export default function App() {
         ) : (
           <>
             <Week entries={entries} goal={goal} today={today} onEdit={e => setEditing({ entry: e, meal: e.meal })} onRemove={remove} onRepeat={(list, m) => { repeatMeal(list, m); setTab('today') }} />
-            <Month kcalByDay={kcalByDay} goal={goal} today={today} earliest={earliest}
+            <Month kcalByDay={kcalByDay} totalsByDay={totalsByDay} goal={goal} today={today} earliest={earliest}
               renderDay={key => <MealList entries={entries.filter(e => entryDay(e) === key)} onEdit={e => setEditing({ entry: e, meal: e.meal })} onRemove={remove} level={4} />} />
             <YourData entries={entries} profile={profile} onRestore={restore} />
           </>

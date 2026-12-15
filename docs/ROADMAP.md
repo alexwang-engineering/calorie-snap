@@ -42,5 +42,5 @@
 2. **Backend and sync** — user accounts and cloud sync behind the existing
    proxy boundary.
 3. **Longer history** — the Week tab now has a month calendar, the year at a
-   glance and a month-by-month table; next would be trends across years and
-   per-nutrient history (protein, salt) over months.
+   glance and a month-by-month table that also shows protein, saturates,
+   sugars or salt over the months; next would be trends across years.

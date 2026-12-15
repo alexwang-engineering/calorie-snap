@@ -66,6 +66,10 @@ another meal.
 <td width="50%"><img src="docs/screenshots/edit-entry.jpg" alt="Changing a logged chicken salad sandwich: the food sheet at 190 g with its label, the meal chips and a Save changes button"></td>
 <td width="50%"><img src="docs/screenshots/year.jpg" alt="The year at a glance: one small square per day from January to December, green near the goal, amber over, grey under, and the summary Past year: 217 days logged, 65 near the goal, 92 over, 60 under"></td>
 </tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/nutrients.jpg" alt="Month by month showing salt: Show Salt picked, and for each month the days logged, salt a day (for example November 2026, 6 g, marked as possibly low) and the share of the 6 g reference intake (101%)"></td>
+<td width="50%"></td>
+</tr>
 </table>
 
 ### Adding food
@@ -97,7 +101,8 @@ The wording stays gentle: an occasional bigger day is normal.
 Tap a bar to see that day's food, and change or delete any of it.
 Below them, a month calendar shows each day against the goal, with
 **the year at a glance** (a square for each day of the last 53 weeks, in the
-same colours) and a **Month by month** table of the last 12 months.
+same colours) and a **Month by month** table of the last 12 months, which can
+also show protein, saturates, sugars or salt a day against the reference intake.
 Below that, **Your data** saves a backup file, restores one, or exports the
 log as a CSV spreadsheet.
 
