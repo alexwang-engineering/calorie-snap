@@ -130,7 +130,7 @@ the switch is in the top bar.
   medium or high by the UK criteria per 100 g (per portion above 100 g).
 - **Week**: 7 days against your goal, daily averages against the reference
   intakes, and the foods you logged most. Tap a day's bar to see what you
-  ate that day.
+  ate that day. **← Previous 7 days** steps back through earlier weeks.
 - **Fix a mistake**: tap any logged food (today or earlier in the week) to
   change its portion or move it to another meal; × deletes it.
 - Goals from the Mifflin-St Jeor equation with standard activity factors.
