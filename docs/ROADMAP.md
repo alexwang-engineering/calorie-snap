@@ -28,6 +28,8 @@
 - Backup, restore and CSV export.
 - Camera scanning in browsers without a native `BarcodeDetector` (Safari,
   Firefox), through a ZXing WebAssembly build loaded only when the camera opens.
+- Playwright journeys in CI: first run, add by hand, change and delete,
+  search with stubbed databases, and backup restore in a fresh browser.
 
 ## Next steps
 
@@ -35,7 +37,6 @@
    with a real key, so heavy use does not hit the `DEMO_KEY` limit.
 2. **Backend and sync** — user accounts and cloud sync behind the existing
    proxy boundary.
-3. **Longer history** — month or longer views.
-4. **End-to-end tests** — Playwright journeys for manual add, edit, delete,
-   backup and restore and the barcode fallback, alongside the existing Vitest
-   unit suite.
+3. **Longer history** — views longer than a month, such as a year at a glance.
+4. **More end-to-end tests** — the camera barcode fallback (fake camera
+   stream) and the Week view, next to the journeys that already run in CI.
