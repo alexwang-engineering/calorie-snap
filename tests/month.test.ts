@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayStatus, monthCells, shiftMonth } from '../src/domain/month'
+import { dayStatus, monthCells, monthSummaries, shiftMonth } from '../src/domain/month'
 
 describe('monthCells', () => {
   it('starts on Monday with blanks before day 1', () => {
@@ -30,5 +30,27 @@ describe('shiftMonth', () => {
   it('crosses year boundaries', () => {
     expect(shiftMonth(2026, 0, -1)).toEqual([2025, 11])
     expect(shiftMonth(2026, 11, 1)).toEqual([2027, 0])
+  })
+})
+
+describe('monthSummaries', () => {
+  const days = new Map([
+    ['2026-10-30', 2000], // near
+    ['2026-11-01', 2500], // over
+    ['2026-11-02', 1500], // under
+    ['2026-11-03', 2100], // near
+    ['2026-12-01', 1900], // near
+    ['2026-12-02', 900],  // today: left out
+  ])
+  it('counts finished days per month, newest first, without today', () => {
+    expect(monthSummaries(days, 2000, '2026-12-02')).toEqual([
+      { month: '2026-12', days: 1, avg: 1900, near: 1, over: 0, under: 0 },
+      { month: '2026-11', days: 3, avg: 2033.3333333333333, near: 1, over: 1, under: 1 },
+      { month: '2026-10', days: 1, avg: 2000, near: 1, over: 0, under: 0 },
+    ])
+  })
+  it('skips a month whose only logged day is today, and keeps the newest months', () => {
+    expect(monthSummaries(new Map([['2026-12-02', 900]]), 2000, '2026-12-02')).toEqual([])
+    expect(monthSummaries(days, 2000, '2026-12-02', 2).map(s => s.month)).toEqual(['2026-12', '2026-11'])
   })
 })

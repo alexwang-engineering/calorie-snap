@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { DATE_LOCALE, t } from '../i18n'
-import { dayStatus, monthCells, shiftMonth, type DayStatus } from '../domain/month'
+import { dayStatus, monthCells, monthSummaries, shiftMonth, type DayStatus } from '../domain/month'
 
 const STATUS_TEXT: Record<DayStatus, string> = {
   near: t('在目标的 10% 以内'),
@@ -29,6 +29,15 @@ export function Month({ kcalByDay, goal, today, earliest, renderDay }: {
   const canBack = earliest !== null && earliest.slice(0, 7) < shown
   const canForward = shown < thisMonth
   const go = (delta: number) => { setMonth(shiftMonth(year, month0, delta)); setPicked(null) }
+  const heading = useRef<HTMLHeadingElement>(null)
+  const summaries = monthSummaries(kcalByDay, goal, today)
+  const monthName = (ym: string) => at(`${ym}-15`).toLocaleDateString(DATE_LOCALE, { month: 'long', year: 'numeric' })
+  // Opens a month from the summary table, and takes focus up to the calendar.
+  const open = (ym: string) => {
+    setMonth([Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1]); setPicked(null)
+    heading.current?.focus({ preventScroll: true })
+    heading.current?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  }
   const title = at(`${shown}-15`).toLocaleDateString(DATE_LOCALE, { month: 'long', year: 'numeric' })
   const logged = cells.filter((k): k is string => k !== null && kcalByDay.has(k))
   // Monday to Sunday headings, from a week known to start on a Monday.
@@ -39,7 +48,7 @@ export function Month({ kcalByDay, goal, today, earliest, renderDay }: {
   return (
     <section aria-labelledby="month-title" className="month">
       <div className="week-head">
-        <h2 id="month-title">{title}</h2>
+        <h2 id="month-title" ref={heading} tabIndex={-1}>{title}</h2>
         <div className="week-nav">
           <button type="button" className="chip" onClick={() => go(-1)} disabled={!canBack}>{t('← 上个月')}</button>
           {canForward ? <button type="button" className="chip" onClick={() => go(1)}>{t('下个月 →')}</button> : null}
@@ -87,6 +96,27 @@ export function Month({ kcalByDay, goal, today, earliest, renderDay }: {
           <h3>{at(picked).toLocaleDateString(DATE_LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })}<span>{Math.round(kcalByDay.get(picked) ?? 0)} kcal</span></h3>
           {renderDay(picked)}
         </div>
+      ) : null}
+      {summaries.length ? (
+        <>
+          <h3 id="months-title">{t('每月概览')}</h3>
+          <table className="table months" aria-labelledby="months-title">
+            <thead>
+              <tr><th scope="col">{t('月份')}</th><th scope="col">{t('天数')}</th><th scope="col">{t('每天千卡')}</th><th scope="col">{t('接近目标')}</th></tr>
+            </thead>
+            <tbody>
+              {summaries.map(m => (
+                <tr key={m.month}>
+                  <th scope="row"><button type="button" className="months__open" aria-current={m.month === shown ? 'true' : undefined} onClick={() => open(m.month)}>{monthName(m.month)}</button></th>
+                  <td>{m.days}</td>
+                  <td>{Math.round(m.avg).toLocaleString(DATE_LOCALE)}</td>
+                  <td>{m.near}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="fine">{t('接近目标：在目标的 10% 以内。只算已经过完、有记录的日子。点月份在上面的日历里打开它。')}</p>
+        </>
       ) : null}
     </section>
   )

@@ -23,6 +23,8 @@
 - Generic food search over Open Food Facts and USDA FoodData Central together.
 - 7-day view against the goal, with each day's foods one tap away, and earlier
   weeks one tap back.
+- Month calendar against the goal, and a month-by-month summary of the last
+  12 months.
 - Change or delete any entry from the past week.
 - Search finds foods you logged before, with your last portion.
 - Backup, restore and CSV export.
