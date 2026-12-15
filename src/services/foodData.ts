@@ -139,3 +139,24 @@ export async function lookupBarcode(code: string, fetchFn: Fetch = fetch): Promi
   const data = (await response.json()) as { product?: Record<string, unknown> }
   return data.product ? offProductToFood(data.product, code) : null
 }
+
+/**
+ * Remembers complete answers for this session, so typing the same word again
+ * (or deleting back to it) does not spend another request. That matters for
+ * USDA, which the web page calls with the rate-limited DEMO_KEY. Answers where
+ * a source failed are not kept, so a retry can still succeed.
+ */
+export function makeCachedSearch(search: (query: string) => Promise<SearchResult> = searchFoods, limit = 40) {
+  const cache = new Map<string, SearchResult>()
+  return async (query: string): Promise<SearchResult> => {
+    const key = query.trim().toLowerCase()
+    const hit = cache.get(key)
+    if (hit) return hit
+    const result = await search(query)
+    if (key && result.failed.length === 0) {
+      cache.set(key, result)
+      if (cache.size > limit) cache.delete(cache.keys().next().value as string)
+    }
+    return result
+  }
+}
