@@ -1,5 +1,5 @@
 import { Salad, Sparkles } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ACTIVITY_LABELS,
   GOAL_LABELS,
@@ -10,6 +10,7 @@ import {
   type UserProfile,
 } from '../services/profileService'
 import { t } from '../i18n'
+import { useDialogFocus } from '../ui/dialogFocus'
 
 type ProfileSetupProps = {
   // null = first run (onboarding, not dismissible); existing profile = editing
@@ -33,6 +34,16 @@ const isNativePlatform = Boolean(
 
 export function ProfileSetup({ profile, onSave, onCancel, onSkip }: ProfileSetupProps) {
   const isFirstRun = profile === null
+  const dialog = useRef<HTMLDivElement>(null)
+  useDialogFocus(dialog)
+  const cancel = useRef(onCancel)
+  useEffect(() => { cancel.current = isFirstRun ? undefined : onCancel }, [isFirstRun, onCancel])
+  useEffect(() => {
+    dialog.current?.querySelector<HTMLElement>('input, select, button')?.focus()
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') cancel.current?.() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   const [name, setName]         = useState(profile?.name ?? '')
   const [sex, setSex]           = useState<Sex>(profile?.sex ?? 'male')
@@ -93,7 +104,7 @@ export function ProfileSetup({ profile, onSave, onCancel, onSkip }: ProfileSetup
   }
 
   return (
-    <div className="profile-overlay" role="dialog" aria-modal="true" aria-label={t('设置个人信息')}>
+    <div ref={dialog} className="profile-overlay" role="dialog" aria-modal="true" aria-label={t('设置个人信息')}>
       <form className="profile-modal" onSubmit={handleSubmit}>
         <div className="profile-modal-head">
           <span className="profile-modal-mark"><Salad size={18} aria-hidden="true" /></span>
