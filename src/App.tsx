@@ -341,11 +341,13 @@ function MealList({ entries, onEdit, onRemove, onRepeat, level = 3 }: { entries:
             <ul>
               {list.map(e => (
                 <li key={e.id}>
-                  <button type="button" className="entry" onClick={() => onEdit(e)}
-                    aria-label={t('{name}，{kcal} 千卡。点一下改份量或餐次。', { name: e.name, kcal: e.calories })}>
-                    <b>{e.name}</b>
+                  {/* Named by what it shows (name, portion, label dots), then the
+                      kcal beside it and what a tap does: WCAG 2.5.3 Label in Name. */}
+                  <button type="button" className="entry" onClick={() => onEdit(e)}>
+                    <b>{e.name}</b>{' '}
                     <small>{[e.brand, e.grams ? `${e.grams} g` : e.amount].filter(Boolean).join(', ')}</small>
                     <LevelDots per100g={e.per100g} portionGrams={e.grams} />
+                    <span className="sr-only">{', ' + t('{kcal} 千卡。点一下改份量或餐次。', { kcal: e.calories })}</span>
                   </button>
                   <span className="kcal">{e.calories}</span>
                   <button type="button" className="icon-btn" onClick={() => onRemove(e.id)} aria-label={t('删除 {name}', { name: e.name })}>×</button>
@@ -378,11 +380,12 @@ function UsualTile({ entry, colour, onHold, onTap }: { entry: LogEntry; colour: 
       onPointerDown={start} onPointerUp={end} onPointerLeave={end} onPointerCancel={end}
       onClick={() => { if (!held.current) onTap() }}
       onKeyDown={e => { if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); onHold() } }}
-      aria-label={t('{name}，{grams} 克，{kcal} 千卡。点一下改份量，按住或 Shift+Enter 直接记一份。', { name: entry.name, grams: entry.grams ?? '', kcal: entry.calories })}
     >
-      <b>{entry.name}</b>
-      <small>{entry.grams} g</small>
+      {/* Named by what it shows, then what a tap and a hold do (WCAG 2.5.3). */}
+      <b>{entry.name}</b>{' '}
+      <small>{entry.grams} g</small>{' '}
       <span className="tile__kcal">{entry.calories}</span>
+      <span className="sr-only">{' ' + t('千卡。点一下改份量，按住或 Shift+Enter 直接记一份。')}</span>
     </button>
   )
 }

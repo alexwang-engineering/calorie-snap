@@ -248,6 +248,9 @@ responses, so no test touches the network), restoring a backup in a fresh
 browser, the Week view and month calendar across real days (the test moves the
 clock), logging an earlier meal again and undoing a delete, and scanning a
 barcode through the ZXing fallback with a fake camera that shows an EAN-13.
+It also runs axe on every screen in light and dark mode, with food logged,
+and fails on any WCAG A or AA finding (including 2.5.3 Label in Name, which axe
+otherwise leaves off).
 
 The live prompt-evaluation harness (`npm run eval`, described under
 [AI workflow](#ai-workflow)) calls the Anthropic API, so it runs in a separate,

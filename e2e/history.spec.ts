@@ -27,7 +27,7 @@ test('an earlier day shows in the week and the month, and its meal can be logged
   await page.getByRole('button', { name: 'Skip for now' }).click()
   await addByHand(page, { name: 'Porridge', grams: '100', kcal: '380' })
   const eaten = page.getByRole('region', { name: 'Eaten today' })
-  await expect(eaten.getByRole('button', { name: /^Porridge, 380 kcal/ })).toBeVisible()
+  await expect(eaten.getByRole('button', { name: /^Porridge .*, 380 kcal\./ })).toBeVisible()
 
   // Three days later the log for today is empty again.
   await page.clock.setFixedTime(new Date('2026-12-01T12:30:00'))
@@ -40,7 +40,7 @@ test('an earlier day shows in the week and the month, and its meal can be logged
   await bars.getByRole('button', { name: /28 November, 380 kcal/ }).click()
   const detail = page.locator('.day-detail').first()
   await expect(detail.getByRole('heading', { name: /Saturday 28 November/ })).toBeVisible()
-  await expect(detail.getByRole('button', { name: /^Porridge, 380 kcal/ })).toBeVisible()
+  await expect(detail.getByRole('button', { name: /^Porridge .*, 380 kcal\./ })).toBeVisible()
 
   // Month: December has nothing yet; November shows the day against the goal.
   const month = page.getByRole('region', { name: 'December 2026' })
@@ -52,12 +52,12 @@ test('an earlier day shows in the week and the month, and its meal can be logged
   await expect(november.getByRole('button', { name: '← Previous month' })).toBeDisabled()
   await day.click()
   await expect(day).toHaveAttribute('aria-pressed', 'true')
-  await expect(november.locator('.day-detail').getByRole('button', { name: /^Porridge, 380 kcal/ })).toBeVisible()
+  await expect(november.locator('.day-detail').getByRole('button', { name: /^Porridge .*, 380 kcal\./ })).toBeVisible()
 
   // Log that lunch again today, then undo it.
   await detail.getByRole('button', { name: /^Log this .+ again today$/ }).click()
   await expect(page.getByRole('region', { name: 'Today', exact: true })).toBeVisible()
-  await expect(eaten.getByRole('button', { name: /^Porridge, 380 kcal/ })).toBeVisible()
+  await expect(eaten.getByRole('button', { name: /^Porridge .*, 380 kcal\./ })).toBeVisible()
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click()
   await expect(eaten.getByText('Nothing logged yet.')).toBeVisible()
 })
@@ -70,7 +70,7 @@ test('a deleted entry comes back with Undo', async ({ page }) => {
   await eaten.getByRole('button', { name: 'Delete Apple' }).click()
   await expect(eaten.getByText('Nothing logged yet.')).toBeVisible()
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click()
-  await expect(eaten.getByRole('button', { name: /^Apple, 78 kcal/ })).toBeVisible()
+  await expect(eaten.getByRole('button', { name: /^Apple .*, 78 kcal\./ })).toBeVisible()
   await page.reload()
-  await expect(eaten.getByRole('button', { name: /^Apple, 78 kcal/ })).toBeVisible()
+  await expect(eaten.getByRole('button', { name: /^Apple .*, 78 kcal\./ })).toBeVisible()
 })

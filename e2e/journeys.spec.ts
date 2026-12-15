@@ -52,16 +52,16 @@ test('add a food by hand, change it, then delete it', async ({ page }) => {
 
   await addByHand(page, { name: 'Oat bar', grams: '50', kcal: '400' })
   const eaten = page.getByRole('region', { name: 'Eaten today' })
-  await expect(eaten.getByRole('button', { name: /^Oat bar, 200 kcal/ })).toBeVisible()
+  await expect(eaten.getByRole('button', { name: /^Oat bar .*, 200 kcal\./ })).toBeVisible()
   await expect(left(page)).toContainText(/1,900\s*kcal left/)
 
   await page.reload()
-  await expect(eaten.getByRole('button', { name: /^Oat bar, 200 kcal/ })).toBeVisible()
+  await expect(eaten.getByRole('button', { name: /^Oat bar .*, 200 kcal\./ })).toBeVisible()
 
-  await eaten.getByRole('button', { name: /^Oat bar, 200 kcal/ }).click()
+  await eaten.getByRole('button', { name: /^Oat bar .*, 200 kcal\./ }).click()
   await page.getByRole('dialog', { name: 'Oat bar' }).getByRole('textbox', { name: 'Grams' }).fill('100')
   await page.getByRole('button', { name: 'Save changes' }).click()
-  await expect(eaten.getByRole('button', { name: /^Oat bar, 400 kcal/ })).toBeVisible()
+  await expect(eaten.getByRole('button', { name: /^Oat bar .*, 400 kcal\./ })).toBeVisible()
   await expect(left(page)).toContainText(/1,700\s*kcal left/)
 
   await eaten.getByRole('button', { name: 'Delete Oat bar' }).click()
@@ -109,6 +109,6 @@ test('a backup restores the log in a fresh browser', async ({ page, browser }) =
   await other.locator('input[type=file]').setInputFiles(file)
   await expect(other.getByRole('status')).toContainText(/1/)
   await nav(other, 'Today').click()
-  await expect(other.getByRole('region', { name: 'Eaten today' }).getByRole('button', { name: /^Banana, 89 kcal/ })).toBeVisible()
+  await expect(other.getByRole('region', { name: 'Eaten today' }).getByRole('button', { name: /^Banana .*, 89 kcal\./ })).toBeVisible()
   await fresh.close()
 })
