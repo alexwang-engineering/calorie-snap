@@ -3,6 +3,8 @@ import { t } from '../i18n'
 import { forPortion, type Nutrients } from '../domain/nutrition'
 import type { EntrySource, MealType } from '../types'
 import { MEALS, type Pending } from './meals'
+import { MealPicker } from './MealPicker'
+import { useDialogFocus } from './dialogFocus'
 import { FoodLabel } from './Label'
 
 const SOURCE: Record<EntrySource, string> = {
@@ -22,6 +24,8 @@ export function FoodSheet({ pending, meal, onMeal, onSave, onClose, saveLabel }:
 }) {
   const [grams, setGrams] = useState(pending.grams ?? 100)
   const close = useRef<HTMLButtonElement>(null)
+  const dialog = useRef<HTMLDivElement>(null)
+  useDialogFocus(dialog)
   useEffect(() => close.current?.focus(), [])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
@@ -33,7 +37,7 @@ export function FoodSheet({ pending, meal, onMeal, onSave, onClose, saveLabel }:
   const step = grams >= 200 ? 25 : 10
 
   return (
-    <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <div ref={dialog} className="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
       <div className="sheet__panel">
         <div className="sheet__top">
           <p className="sheet__source">{SOURCE[pending.source]}{pending.code ? `, ${t('条码')} ${pending.code}` : ''}</p>
@@ -65,13 +69,7 @@ export function FoodSheet({ pending, meal, onMeal, onSave, onClose, saveLabel }:
           {pending.note ? ` ${pending.note}` : ''}
         </p>
 
-        <div className="meals" role="radiogroup" aria-label={t('加到哪一餐')}>
-          {MEALS.map(([key, name]) => (
-            <button key={key} type="button" role="radio" aria-checked={meal === key} className={'chip' + (meal === key ? ' is-on' : '')} onClick={() => onMeal(key)}>
-              {name}
-            </button>
-          ))}
-        </div>
+        <MealPicker meal={meal} onMeal={onMeal} />
         <button type="button" className="primary" onClick={() => onSave(portion, pending.per100g ? grams : undefined)}>
           {saveLabel ?? t('加到{meal}', { meal: MEALS.find(([k]) => k === meal)![1] })}
         </button>

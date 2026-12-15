@@ -6,12 +6,15 @@ import { backupFileName, buildBackup, entriesToCsv, mergeEntries, parseBackup } 
 import { computeGoals, loadProfile, saveProfile, type UserProfile } from './services/profileService'
 import { lookupBarcode, makeCachedSearch, type FoodItem } from './services/foodData'
 import { createDetector, type Detector } from './services/barcodeScanner'
+import { matchPastFoods } from './services/pastFoods'
 import { REFERENCE_INTAKE, totals, type Nutrients } from './domain/nutrition'
 import { DEFAULT_GOALS, type LogEntry, type MealType } from './types'
 import { ProfileSetup } from './components/ProfileSetup'
 import { FoodLabel, LevelDots } from './ui/Label'
 import { FoodSheet } from './ui/FoodSheet'
+import { MealPicker } from './ui/MealPicker'
 import { MEALS, type Pending } from './ui/meals'
+import { Month } from './ui/Month'
 
 // API base resolution (unchanged): localStorage override, build-time VITE_API_BASE,
 // packaged Electron, or same origin in dev and on the LAN.
@@ -51,7 +54,8 @@ export default function App() {
   const setMeal = useCallback((m: MealType) => { mealPickedAt.current = Date.now(); setMealState(m) }, [])
   const [pending, setPending] = useState<Pending | null>(null)
   const [editing, setEditing] = useState<{ entry: LogEntry; meal: MealType } | null>(null)
-  const [toast, setToast] = useState<{ text: string; undoIds?: string[] } | null>(null)
+  // undoIds: entries just added (undo removes them). restore: an entry just deleted (undo puts it back).
+  const [toast, setToast] = useState<{ text: string; undoIds?: string[]; restore?: LogEntry } | null>(null)
 
   useEffect(() => { saveEntries(entries) }, [entries])
   useEffect(() => {
@@ -86,6 +90,12 @@ export default function App() {
 
   const goal = profile ? computeGoals(profile).calories : DEFAULT_GOALS.calories
   const todayEntries = useMemo(() => entries.filter(e => entryDay(e) === today), [entries, today])
+  const kcalByDay = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const e of entries) m.set(entryDay(e), (m.get(entryDay(e)) ?? 0) + e.calories)
+    return m
+  }, [entries])
+  const earliest = useMemo(() => [...kcalByDay.keys()].sort()[0] ?? null, [kcalByDay])
   const day = useMemo(() => totals(todayEntries.map(asNutrients)), [todayEntries])
 
   const usual = useMemo(() => {
@@ -146,7 +156,15 @@ export default function App() {
     setEntries(all => [...all, ...fresh])
     setToast({ text: t('已把 {n} 样加到今天的{meal}', { n: fresh.length, meal: mealName(mealType) }), undoIds: fresh.map(e => e.id) })
   }
-  const remove = (id: string) => { setEntries(list => list.filter(e => e.id !== id)); setToast({ text: t('已删除') }) }
+  const remove = (id: string) => {
+    const gone = entries.find(e => e.id === id)
+    setEntries(list => list.filter(e => e.id !== id))
+    setToast({ text: gone ? t('已删除：{name}', { name: gone.name }) : t('已删除'), restore: gone })
+  }
+  const unremove = (entry: LogEntry) => {
+    setEntries(list => (list.some(e => e.id === entry.id) ? list : [...list, entry].sort((a, b) => a.createdAt.localeCompare(b.createdAt))))
+    setToast({ text: t('已恢复：{name}', { name: entry.name }) })
+  }
   const restore = (text: string) => {
     const parsed = parseBackup(text)
     if (!parsed.ok) {
@@ -159,6 +177,14 @@ export default function App() {
     if (profileRestored) setProfile(saveProfile(parsed.profile!, parsed.profile))
     setToast({ text: added || profileRestored ? t('已恢复 {n} 条记录', { n: added }) : t('备份里的记录都已经在了') })
   }
+
+  // The profile form replaces the whole screen, so put focus back on the Goals button when it closes.
+  const goalsButton = useRef<HTMLButtonElement>(null)
+  const wasEditing = useRef(false)
+  useEffect(() => {
+    if (wasEditing.current && !editingProfile) goalsButton.current?.focus()
+    wasEditing.current = editingProfile
+  }, [editingProfile])
 
   const needsSetup = profile === null && !skipped
   if (needsSetup || editingProfile) {
@@ -181,7 +207,7 @@ export default function App() {
         </div>
         <div className="top__actions">
           <button type="button" className="chip" onClick={() => switchLang(LANG === 'zh' ? 'en' : 'zh')}>{LANG === 'zh' ? 'English' : '中文'}</button>
-          <button type="button" className="chip" onClick={() => setEditingProfile(true)}>{profile ? t('目标') : t('设置目标')}</button>
+          <button ref={goalsButton} type="button" className="chip" onClick={() => setEditingProfile(true)}>{profile ? t('目标') : t('设置目标')}</button>
         </div>
       </header>
 
@@ -192,10 +218,12 @@ export default function App() {
             onRemove={remove} onAdd={() => setTab('add')} hasProfile={profile !== null}
             onEdit={e => setEditing({ entry: e, meal: e.meal })} />
         ) : tab === 'add' ? (
-          <Add onPick={setPending} onAddFixed={(p, m) => { add(p, p.fixed!, undefined, m) }} meal={meal} />
+          <Add onPick={setPending} onAddFixed={(p, m) => { add(p, p.fixed!, undefined, m) }} meal={meal} entries={entries} />
         ) : (
           <>
             <Week entries={entries} goal={goal} today={today} onEdit={e => setEditing({ entry: e, meal: e.meal })} onRemove={remove} onRepeat={(list, m) => { repeatMeal(list, m); setTab('today') }} />
+            <Month kcalByDay={kcalByDay} goal={goal} today={today} earliest={earliest}
+              renderDay={key => <MealList entries={entries.filter(e => entryDay(e) === key)} onEdit={e => setEditing({ entry: e, meal: e.meal })} onRemove={remove} level={4} />} />
             <YourData entries={entries} profile={profile} onRestore={restore} />
           </>
         )}
@@ -231,6 +259,7 @@ export default function App() {
           <div className="toast">
             <span>{toast.text}</span>
             {toast.undoIds ? <button type="button" onClick={() => undo(toast.undoIds!)}>{t('撤销')}</button> : null}
+            {toast.restore ? <button type="button" onClick={() => unremove(toast.restore!)}>{t('撤销')}</button> : null}
           </div>
         ) : null}
       </div>
@@ -277,11 +306,7 @@ function Today({ goal, day, entries, usual, meal, onMeal, onUsual, onOpenUsual, 
       <section aria-labelledby="usual-title">
         <div className="row-head">
           <h2 id="usual-title">{t('常吃的')}</h2>
-          <div className="meals meals--small" role="radiogroup" aria-label={t('加到哪一餐')}>
-            {MEALS.map(([k, n]) => (
-              <button key={k} type="button" role="radio" aria-checked={meal === k} className={'chip' + (meal === k ? ' is-on' : '')} onClick={() => onMeal(k)}>{n}</button>
-            ))}
-          </div>
+          <MealPicker meal={meal} onMeal={onMeal} small />
         </div>
         {usual.length === 0 ? (
           <p className="empty">{t('记录过的食物会出现在这里，按住就能再记一份。')}</p>
@@ -364,7 +389,7 @@ function UsualTile({ entry, colour, onHold, onTap }: { entry: LogEntry; colour: 
 
 // ── Add ───────────────────────────────────────────────────────────────
 
-function Add({ onPick, onAddFixed, meal }: { onPick: (p: Pending) => void; onAddFixed: (p: Pending, m: MealType) => void; meal: MealType }) {
+function Add({ onPick, onAddFixed, meal, entries }: { onPick: (p: Pending) => void; onAddFixed: (p: Pending, m: MealType) => void; meal: MealType; entries: LogEntry[] }) {
   const [method, setMethod] = useState<Method>('search')
   const methods: Array<[Method, string, boolean]> = [
     ['search', t('搜索'), true],
@@ -382,7 +407,7 @@ function Add({ onPick, onAddFixed, meal }: { onPick: (p: Pending) => void; onAdd
         ))}
       </div>
       {!AI_AVAILABLE ? <p className="fine">{t('拍照和描述一餐需要 app 自己的服务器，所以网页版关掉了；搜索、条码和手动都能用。')}</p> : null}
-      {method === 'search' ? <Search onPick={onPick} /> : method === 'barcode' ? <Barcode onPick={onPick} /> : method === 'manual' ? <Manual onPick={onPick} /> : method === 'photo' ? <Photo onPick={onPick} /> : <Describe onAdd={p => onAddFixed(p, meal)} />}
+      {method === 'search' ? <Search onPick={onPick} entries={entries} /> : method === 'barcode' ? <Barcode onPick={onPick} /> : method === 'manual' ? <Manual onPick={onPick} /> : method === 'photo' ? <Photo onPick={onPick} /> : <Describe onAdd={p => onAddFixed(p, meal)} />}
     </section>
   )
 }
@@ -393,8 +418,10 @@ function itemToPending(item: FoodItem): Pending {
 
 const searchFoodsCached = makeCachedSearch()
 
-function Search({ onPick }: { onPick: (p: Pending) => void }) {
+function Search({ onPick, entries }: { onPick: (p: Pending) => void; entries: LogEntry[] }) {
   const [q, setQ] = useState('')
+  // Your own past foods answer at once and offline, before the databases do.
+  const past = useMemo(() => matchPastFoods(entries, q), [entries, q])
   const [state, setState] = useState<{ loading: boolean; items: FoodItem[]; failed: string[]; done: boolean }>({ loading: false, items: [], failed: [], done: false })
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   // Only the newest search may update the list: an older, slower answer
@@ -409,6 +436,14 @@ function Search({ onPick }: { onPick: (p: Pending) => void }) {
     setState({ loading: false, items: result.items, failed: result.failed, done: true })
   }, [])
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
+  // Back online after a failed search: search again without making you retype.
+  const failedQuery = state.done && state.failed.length === 2 ? q : ''
+  useEffect(() => {
+    if (!failedQuery) return
+    const retry = () => void run(failedQuery)
+    window.addEventListener('online', retry)
+    return () => window.removeEventListener('online', retry)
+  }, [failedQuery, run])
   return (
     <div className="panel">
       <label className="field">
@@ -421,10 +456,26 @@ function Search({ onPick }: { onPick: (p: Pending) => void }) {
         }} />
       </label>
       <p className="fine">{t('同时查 Open Food Facts（英国包装食品）和 USDA FoodData Central。')}</p>
+      {past.length ? (
+        <>
+          <h3 className="results-title">{t('你记过的')}</h3>
+          <ul className="results">
+            {past.map(({ entry: e, count }) => (
+              <li key={e.id}>
+                <button type="button" onClick={() => onPick({ name: e.name, brand: e.brand, source: e.source, per100g: e.per100g, grams: e.grams, code: e.code })}>
+                  <span><b>{e.name}</b><small>{[e.brand, t('上次 {g} g', { g: e.grams! }), count === 1 ? t('记过 1 次') : t('记过 {n} 次', { n: count })].filter(Boolean).join(', ')}</small></span>
+                  <LevelDots per100g={e.per100g!} />
+                </button>
+              </li>
+            ))}
+          </ul>
+          {state.items.length ? <h3 className="results-title">{t('食物数据库')}</h3> : null}
+        </>
+      ) : null}
       {state.loading ? <p className="fine" role="status">{t('正在搜索…')}</p> : null}
-      {state.done && state.failed.length === 2 ? <p className="warn" role="alert">{t('两个食物数据库现在都没有回应。稍后再试，或者用条码、手动输入。')}</p> : null}
+      {state.done && state.failed.length === 2 ? <p className="warn" role="alert">{navigator.onLine ? t('两个食物数据库现在都没有回应。稍后再试，或者用条码、手动输入。') : t('你现在离线，搜不了食物数据库。可以用“手动”输入包装背面的数字，或者从“今天”里常吃的食物再记一份。')}</p> : null}
       {state.done && state.failed.length === 1 ? <p className="fine">{t('{db} 暂时没有回应，下面只是另一个数据库的结果。', { db: state.failed[0] === 'usda' ? 'USDA' : 'Open Food Facts' })}</p> : null}
-      {state.done && state.items.length === 0 && state.failed.length < 2 ? <p className="empty">{t('没有找到。试试更简单的词，或者手动输入。')}</p> : null}
+      {state.done && state.items.length === 0 && past.length === 0 && state.failed.length < 2 ? <p className="empty">{t('没有找到。试试更简单的词，或者手动输入。')}</p> : null}
       <ul className="results">
         {state.items.map((item, i) => (
           <li key={`${item.source}-${i}`}>
@@ -675,7 +726,7 @@ function Week({ entries, goal, today, onEdit, onRemove, onRepeat }: { entries: L
             aria-pressed={d.key === picked} onClick={() => setPicked(d.key === picked ? null : d.key)}>
             <b style={{ height: `${(d.total.kcal / max) * 100}%` }} />
             <small>{new Date(d.key + 'T12:00').toLocaleDateString(DATE_LOCALE, { weekday: 'short' })}</small>
-            <span className="sr-only">{`, ${new Date(d.key + 'T12:00').toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'long' })}, ${Math.round(d.total.kcal)} kcal`}</span>
+            <span className="sr-only">{`${new Date(d.key + 'T12:00').toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'long' })}, ${Math.round(d.total.kcal)} kcal`}</span>
           </button>
         ))}
       </div>
@@ -691,8 +742,8 @@ function Week({ entries, goal, today, onEdit, onRemove, onRepeat }: { entries: L
       })() : null}
       {logged.length ? (
         <>
-          <h3>{t('每天平均，和参考摄入量比')}</h3>
-          <table className="table">
+          <h3 id="week-avg-title">{t('每天平均，和参考摄入量比')}</h3>
+          <table className="table" aria-labelledby="week-avg-title">
             <tbody>
               {([['kcal', t('能量'), 'kcal'], ['sat', t('饱和脂肪'), 'g'], ['sugars', t('糖'), 'g'], ['salt', t('盐'), 'g']] as const).map(([k, n, unit]) => {
                 const v = avg(k)!

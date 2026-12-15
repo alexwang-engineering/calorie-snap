@@ -24,6 +24,7 @@
 - 7-day view against the goal, with each day's foods one tap away, and earlier
   weeks one tap back.
 - Change or delete any entry from the past week.
+- Search finds foods you logged before, with your last portion.
 - Backup, restore and CSV export.
 - Camera scanning in browsers without a native `BarcodeDetector` (Safari,
   Firefox), through a ZXing WebAssembly build loaded only when the camera opens.
@@ -34,7 +35,7 @@
    with a real key, so heavy use does not hit the `DEMO_KEY` limit.
 2. **Backend and sync** — user accounts and cloud sync behind the existing
    proxy boundary.
-3. **Longer history** — search over past entries, and month or longer views.
+3. **Longer history** — month or longer views.
 4. **End-to-end tests** — Playwright journeys for manual add, edit, delete,
    backup and restore and the barcode fallback, alongside the existing Vitest
    unit suite.

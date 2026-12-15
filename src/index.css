@@ -26,6 +26,18 @@
   --shadow-sm: none;
   --shadow-lg: 0 24px 48px -24px rgba(0, 0, 0, 0.35);
 
+  --on-ink: #ffffff;      /* text on solid ink fills (tabs, primary buttons, toast) */
+  --field: #fdfcfa;
+  --placeholder: #8a8a85;
+  --disabled: #9a9a95;
+  --scrim: rgba(0, 0, 0, 0.45);
+  --low-text: #17713c;    /* traffic-light colours used as text on the page */
+  --high-text: #d3302a;
+  --tile-oat: #efe6d2; --tile-tomato: #f6d3cb; --tile-leaf: #d3ead9;
+  --tile-berry: #e5d8ee; --tile-sky: #d4e4f3; --tile-plum: #ecd4dd;
+
+  color-scheme: light dark;
+
   font-family: Archivo, system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
   font-size: 16px;
   line-height: 1.45;
@@ -33,6 +45,34 @@
   background: var(--page);
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Dark: the same black-and-white idea, inverted. The front-of-pack cell colours
+   stay as they are, because they are what the UK label looks like. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #f3f3ef;
+    --ink-2: #d2d2cc;
+    --muted: #a6a6a0;
+    --line: #3b3b38;
+    --line-2: #2d2d2b;
+    --paper: #1c1c1b;
+    --page: #121211;
+    --wash: #272725;
+    --brand: #f3f3ef;
+    --green: #f3f3ef;
+    --green-light: #272725;
+    --shadow-lg: 0 24px 48px -24px rgba(0, 0, 0, 0.8);
+    --on-ink: #121211;
+    --field: #1f1f1e;
+    --placeholder: #85857f;
+    --disabled: #6e6e69;
+    --scrim: rgba(0, 0, 0, 0.6);
+    --low-text: #5cc489;
+    --high-text: #ff7b72;
+    --tile-oat: #3a3226; --tile-tomato: #46281f; --tile-leaf: #213a2a;
+    --tile-berry: #352b3f; --tile-sky: #223142; --tile-plum: #3f2632;
+  }
 }
 
 * { box-sizing: border-box; }
