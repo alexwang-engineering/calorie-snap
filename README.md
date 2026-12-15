@@ -139,6 +139,10 @@ amber and green stay as they are on the pack.
 - **Week**: 7 days against your goal, daily averages against the reference
   intakes, and the foods you logged most. Tap a day's bar to see what you
   ate that day. **← Previous 7 days** steps back through earlier weeks.
+- **Month** (Week tab): a calendar with each day's calories and a line for
+  how it went against the goal (within 10%, over or under), and a **Month by
+  month** table with days logged, the average per day and the days near the
+  goal; tap a month to open it in the calendar.
 - **Fix a mistake**: tap any logged food (today or earlier in the week) to
   change its portion or move it to another meal; × deletes it.
 - Goals from the Mifflin-St Jeor equation with standard activity factors.

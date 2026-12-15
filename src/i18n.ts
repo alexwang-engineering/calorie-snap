@@ -337,6 +337,13 @@ const EN: Record<string, string> = {
   '比目标多 10% 以上': 'more than 10% over your goal',
   '比目标少 10% 以上': 'more than 10% under your goal',
   '绿线：在目标的 10% 以内。黄线：比目标多 10% 以上。点一天看那天吃了什么。': 'Green line: within 10% of your goal. Amber line: more than 10% over. Tap a day to see what you ate.',
+  // Month by month
+  '每月概览': 'Month by month',
+  '月份': 'Month',
+  '天数': 'Days',
+  '每天千卡': 'kcal a day',
+  '接近目标': 'Near goal',
+  '接近目标：在目标的 10% 以内。只算已经过完、有记录的日子。点月份在上面的日历里打开它。': 'Near goal: within 10% of it. Only finished days with entries count. Tap a month to open it in the calendar above.',
 }
 
 export function t(zh: string, vars?: Record<string, string | number>): string {

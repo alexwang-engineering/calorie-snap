@@ -23,3 +23,36 @@ export function shiftMonth(year: number, month0: number, delta: number): [number
   const d = new Date(year, month0 + delta, 1)
   return [d.getFullYear(), d.getMonth()]
 }
+
+export interface MonthSummary {
+  /** YYYY-MM */
+  month: string
+  /** Finished days with at least one entry. */
+  days: number
+  /** Mean kcal over those days. */
+  avg: number
+  near: number
+  over: number
+  under: number
+}
+
+/**
+ * One line per month with finished, logged days, newest first. Today is left
+ * out because it isn't over yet (the week average does the same).
+ */
+export function monthSummaries(kcalByDay: Map<string, number>, goal: number, today: string, limit = 12): MonthSummary[] {
+  const by = new Map<string, MonthSummary & { total: number }>()
+  for (const [key, kcal] of kcalByDay) {
+    if (key >= today) continue
+    const month = key.slice(0, 7)
+    const s = by.get(month) ?? { month, days: 0, avg: 0, near: 0, over: 0, under: 0, total: 0 }
+    s.days++
+    s.total += kcal
+    s[dayStatus(kcal, goal)]++
+    by.set(month, s)
+  }
+  return [...by.values()]
+    .sort((a, b) => b.month.localeCompare(a.month))
+    .slice(0, limit)
+    .map(({ total, ...s }) => ({ ...s, avg: total / s.days }))
+}
