@@ -416,6 +416,14 @@ function Search({ onPick, entries }: { onPick: (p: Pending) => void; entries: Lo
     setState({ loading: false, items: result.items, failed: result.failed, done: true })
   }, [])
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
+  // Back online after a failed search: search again without making you retype.
+  const failedQuery = state.done && state.failed.length === 2 ? q : ''
+  useEffect(() => {
+    if (!failedQuery) return
+    const retry = () => void run(failedQuery)
+    window.addEventListener('online', retry)
+    return () => window.removeEventListener('online', retry)
+  }, [failedQuery, run])
   return (
     <div className="panel">
       <label className="field">
@@ -445,7 +453,7 @@ function Search({ onPick, entries }: { onPick: (p: Pending) => void; entries: Lo
         </>
       ) : null}
       {state.loading ? <p className="fine" role="status">{t('正在搜索…')}</p> : null}
-      {state.done && state.failed.length === 2 ? <p className="warn" role="alert">{t('两个食物数据库现在都没有回应。稍后再试，或者用条码、手动输入。')}</p> : null}
+      {state.done && state.failed.length === 2 ? <p className="warn" role="alert">{navigator.onLine ? t('两个食物数据库现在都没有回应。稍后再试，或者用条码、手动输入。') : t('你现在离线，搜不了食物数据库。可以用“手动”输入包装背面的数字，或者从“今天”里常吃的食物再记一份。')}</p> : null}
       {state.done && state.failed.length === 1 ? <p className="fine">{t('{db} 暂时没有回应，下面只是另一个数据库的结果。', { db: state.failed[0] === 'usda' ? 'USDA' : 'Open Food Facts' })}</p> : null}
       {state.done && state.items.length === 0 && past.length === 0 && state.failed.length < 2 ? <p className="empty">{t('没有找到。试试更简单的词，或者手动输入。')}</p> : null}
       <ul className="results">
