@@ -233,8 +233,10 @@ evaluation scoring logic and fixtures, and the model-output JSON parser.
 A second job runs the Playwright journeys in [`e2e/`](e2e/) against the built
 app in a phone-sized Chromium: first-run goals, adding a food by hand and then
 changing and deleting it, searching both food databases (with stubbed
-responses, so no test touches the network), and restoring a backup in a fresh
-browser.
+responses, so no test touches the network), restoring a backup in a fresh
+browser, the Week view and month calendar across real days (the test moves the
+clock), logging an earlier meal again and undoing a delete, and scanning a
+barcode through the ZXing fallback with a fake camera that shows an EAN-13.
 
 The live prompt-evaluation harness (`npm run eval`, described under
 [AI workflow](#ai-workflow)) calls the Anthropic API, so it runs in a separate,

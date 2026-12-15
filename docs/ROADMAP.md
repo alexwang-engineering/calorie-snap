@@ -29,7 +29,9 @@
 - Camera scanning in browsers without a native `BarcodeDetector` (Safari,
   Firefox), through a ZXing WebAssembly build loaded only when the camera opens.
 - Playwright journeys in CI: first run, add by hand, change and delete,
-  search with stubbed databases, and backup restore in a fresh browser.
+  search with stubbed databases, backup restore in a fresh browser, the Week
+  view and month calendar across real days, repeat-meal and delete undo, and
+  the camera scanner through the ZXing fallback (fake camera stream).
 
 ## Next steps
 
@@ -38,5 +40,3 @@
 2. **Backend and sync** — user accounts and cloud sync behind the existing
    proxy boundary.
 3. **Longer history** — views longer than a month, such as a year at a glance.
-4. **More end-to-end tests** — the camera barcode fallback (fake camera
-   stream) and the Week view, next to the journeys that already run in CI.
