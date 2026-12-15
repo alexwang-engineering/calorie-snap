@@ -71,6 +71,7 @@ const EN: Record<string, string> = {
   '扫条码': 'Scan barcode',
   '适合蛋白粉、牛奶、酸奶、能量棒等包装食品。': 'For packaged food such as milk, yoghurt or protein bars.',
   '搜索食物': 'Search food',
+  '你现在离线，搜不了食物数据库。可以用“手动”输入包装背面的数字，或者从“今天”里常吃的食物再记一份。': 'You are offline, so the food databases can\'t be searched. Use By hand to type in the numbers from the pack, or log one of your usual foods from Today again.',
   '查找鸡胸肉、米饭、牛奶等常见食物。': 'Look up common foods such as chicken breast, rice or milk.',
   '手动输入': 'Enter by hand',
   '适合自制餐、外卖或数据库找不到的食物。': 'For home cooking, takeaway or anything the database lacks.',
