@@ -95,6 +95,8 @@ Seven days against the goal, with today striped because it is not over, then
 the daily averages against the reference intakes and the foods logged most.
 The wording stays gentle: an occasional bigger day is normal.
 Tap a bar to see that day's food, and change or delete any of it.
+Below them, a month calendar shows each day against the goal, with a
+**Month by month** table of the last 12 months.
 Below that, **Your data** saves a backup file, restores one, or exports the
 log as a CSV spreadsheet.
 
@@ -106,6 +108,10 @@ log as a CSV spreadsheet.
 <tr>
 <td width="50%"><img src="docs/screenshots/week-day.jpg" alt="Sunday's bar picked: below the chart, Sunday 13 December at 1377 kcal with breakfast, lunch and dinner listed"></td>
 <td width="50%"><img src="docs/screenshots/your-data.jpg" alt="Your data: 22 entries over 7 days, with Download backup, Export spreadsheet (CSV) and Restore from backup buttons"></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/months.jpg" alt="November 2026 as a calendar, each day with its calories and a green, amber or grey line against the goal, and below it Month by month: November 26 days, 2,102 kcal a day, 21 near goal; October 7 days; September 3 days"></td>
+<td width="50%"></td>
 </tr>
 </table>
 
