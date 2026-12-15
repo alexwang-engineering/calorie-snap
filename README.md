@@ -116,6 +116,13 @@ the switch is in the top bar.
 
 <img src="docs/screenshots/chinese.jpg" width="300" alt="The Today screen in Chinese">
 
+### Dark mode
+
+When the phone or computer is in dark mode, so is the app. The label's red,
+amber and green stay as they are on the pack.
+
+<img src="docs/screenshots/dark.jpg" width="300" alt="The Today screen in dark mode: 1,210 kcal left of 1,820, the day's label on a black background and three usual-food tiles in deep brown, red and green">
+
 
 ## What it does
 
