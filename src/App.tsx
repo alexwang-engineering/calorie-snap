@@ -693,7 +693,7 @@ function Week({ entries, goal, today, onEdit, onRemove }: { entries: LogEntry[];
             aria-pressed={d.key === picked} onClick={() => setPicked(d.key === picked ? null : d.key)}>
             <b style={{ height: `${(d.total.kcal / max) * 100}%` }} />
             <small>{new Date(d.key + 'T12:00').toLocaleDateString(DATE_LOCALE, { weekday: 'short' })}</small>
-            <span className="sr-only">{`, ${new Date(d.key + 'T12:00').toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'long' })}, ${Math.round(d.total.kcal)} kcal`}</span>
+            <span className="sr-only">{`${new Date(d.key + 'T12:00').toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'long' })}, ${Math.round(d.total.kcal)} kcal`}</span>
           </button>
         ))}
       </div>
@@ -709,8 +709,8 @@ function Week({ entries, goal, today, onEdit, onRemove }: { entries: LogEntry[];
       })() : null}
       {logged.length ? (
         <>
-          <h3>{t('每天平均，和参考摄入量比')}</h3>
-          <table className="table">
+          <h3 id="week-avg-title">{t('每天平均，和参考摄入量比')}</h3>
+          <table className="table" aria-labelledby="week-avg-title">
             <tbody>
               {([['kcal', t('能量'), 'kcal'], ['sat', t('饱和脂肪'), 'g'], ['sugars', t('糖'), 'g'], ['salt', t('盐'), 'g']] as const).map(([k, n, unit]) => {
                 const v = avg(k)!
