@@ -18,6 +18,8 @@
 .chip { border: 2px solid var(--ink); background: #fff; border-radius: 99px; padding: 5px 12px; font-size: 14px; font-weight: 700; cursor: pointer; min-height: 34px; }
 .chip.is-on { background: var(--ink); color: #fff; }
 .chip:disabled { border-color: var(--line); color: #9a9a95; cursor: not-allowed; }
+.week-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+.week-nav { display: flex; gap: 8px; }
 .data-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 8px; }
 .primary { display: block; width: 100%; border: 0; background: var(--ink); color: #fff; border-radius: 14px; padding: 14px 18px; font-size: 16px; font-weight: 700; cursor: pointer; text-align: center; }
 .primary--small { width: auto; padding: 12px 18px; }

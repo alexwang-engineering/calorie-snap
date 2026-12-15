@@ -627,7 +627,13 @@ function YourData({ entries, profile, onRestore }: { entries: LogEntry[]; profil
 
 function Week({ entries, goal, today, onEdit, onRemove }: { entries: LogEntry[]; goal: number; today: string; onEdit: (e: LogEntry) => void; onRemove: (id: string) => void }) {
   const [picked, setPicked] = useState<string | null>(null)
-  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); return localKey(d) })
+  // 0 = the 7 days ending today, 1 = the 7 days before those, and so on.
+  const [back, setBack] = useState(0)
+  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i) - back * 7); return localKey(d) })
+  const earliest = entries.reduce<string | null>((min, e) => { const k = entryDay(e); return min === null || k < min ? k : min }, null)
+  const canGoBack = earliest !== null && earliest < days[0]
+  const go = (n: number) => { setBack(n); setPicked(null) }
+  const label = (key: string, opts: Intl.DateTimeFormatOptions) => new Date(key + 'T12:00').toLocaleDateString(DATE_LOCALE, opts)
   const byDay = days.map(key => {
     const list = entries.filter(e => entryDay(e) === key)
     return { key, list, total: totals(list.map(asNutrients)) }
@@ -641,9 +647,15 @@ function Week({ entries, goal, today, onEdit, onRemove }: { entries: LogEntry[];
   const near = logged.filter(d => Math.abs(d.total.kcal - goal) <= goal * 0.1).length
   return (
     <section aria-labelledby="week-title">
-      <h2 id="week-title">{t('最近 7 天')}</h2>
+      <div className="week-head">
+        <h2 id="week-title">{back === 0 ? t('最近 7 天') : t('{from} 到 {to}', { from: label(days[0], { day: 'numeric', month: 'short' }), to: label(days[6], { day: 'numeric', month: 'short' }) })}</h2>
+        <div className="week-nav">
+          <button type="button" className="chip" onClick={() => go(back + 1)} disabled={!canGoBack}>{t('← 前 7 天')}</button>
+          {back > 0 ? <button type="button" className="chip" onClick={() => go(back - 1)}>{back === 1 ? t('回到最近 7 天') : t('后 7 天 →')}</button> : null}
+        </div>
+      </div>
       <p className="gentle">
-        {logged.length === 0 ? t('记录几天以后，这里会出现你的一周。') : logged.length === 1 ? (near ? t('有记录的这 1 天在目标的 10% 以内。') : t('有记录的这 1 天不在目标的 10% 以内。偶尔多吃一天很正常。')) : t('有记录的 {n} 天里，{near} 天在目标的 10% 以内。偶尔多吃一天很正常。', { n: logged.length, near })}
+        {logged.length === 0 ? (back === 0 ? t('记录几天以后，这里会出现你的一周。') : t('这 7 天没有记录。')) : logged.length === 1 ? (near ? t('有记录的这 1 天在目标的 10% 以内。') : t('有记录的这 1 天不在目标的 10% 以内。偶尔多吃一天很正常。')) : t('有记录的 {n} 天里，{near} 天在目标的 10% 以内。偶尔多吃一天很正常。', { n: logged.length, near })}
       </p>
       <div className="bars" role="group" aria-label={t('每天的热量，点一下看那天吃了什么')}>
         <i className="bars__goal" style={{ bottom: `${(goal / max) * 100}%` }} aria-hidden="true"><span>{t('目标')} {goal}</span></i>
@@ -656,7 +668,7 @@ function Week({ entries, goal, today, onEdit, onRemove }: { entries: LogEntry[];
           </button>
         ))}
       </div>
-      <p className="fine">{t('今天还没结束，所以今天的柱子短。平均值不算今天。点一根柱子，看那天吃了什么。')}</p>
+      <p className="fine">{back === 0 ? t('今天还没结束，所以今天的柱子短。平均值不算今天。点一根柱子，看那天吃了什么。') : t('点一根柱子，看那天吃了什么。')}</p>
       {picked ? (() => {
         const d = byDay.find(x => x.key === picked)!
         return (
@@ -681,7 +693,7 @@ function Week({ entries, goal, today, onEdit, onRemove }: { entries: LogEntry[];
       ) : null}
       {top.length ? (
         <>
-          <h3>{t('这周最常吃')}</h3>
+          <h3>{back === 0 ? t('这周最常吃') : t('这 7 天最常吃')}</h3>
           <ul className="plain">{top.map(([name, c]) => <li key={name}><span>{name}</span><span>{c === 1 ? t('1 次') : t('{n} 次', { n: c })}</span></li>)}</ul>
         </>
       ) : null}

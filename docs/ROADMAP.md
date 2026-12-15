@@ -21,7 +21,8 @@
 - English and Chinese interface, following the browser, with a switch in the
   top bar.
 - Generic food search over Open Food Facts and USDA FoodData Central together.
-- 7-day view against the goal, with each day's foods one tap away.
+- 7-day view against the goal, with each day's foods one tap away, and earlier
+  weeks one tap back.
 - Change or delete any entry from the past week.
 - Backup, restore and CSV export.
 - Camera scanning in browsers without a native `BarcodeDetector` (Safari,
@@ -33,7 +34,7 @@
    with a real key, so heavy use does not hit the `DEMO_KEY` limit.
 2. **Backend and sync** — user accounts and cloud sync behind the existing
    proxy boundary.
-3. **Longer history** — search over past entries and views beyond 7 days.
+3. **Longer history** — search over past entries, and month or longer views.
 4. **End-to-end tests** — Playwright journeys for manual add, edit, delete,
    backup and restore and the barcode fallback, alongside the existing Vitest
    unit suite.
