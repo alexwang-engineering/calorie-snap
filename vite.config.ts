@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
@@ -7,10 +7,32 @@ const isElectron = process.env.BUILD_TARGET === 'electron'
 const pagesBase = process.env.CS_BASE_PATH
 const publicBase = pagesBase ?? '/'
 
+// Share-card tags for the public web page only: they need the page's full
+// address, which only the Pages build knows.
+const PAGES_ORIGIN = 'https://alexwang-engineering.github.io'
+function shareCard(): Plugin {
+  return {
+    name: 'calorie-snap-share-card',
+    transformIndexHtml(html) {
+      if (!pagesBase) return html
+      const url = PAGES_ORIGIN + pagesBase
+      const desc = 'A food tracker built around the UK front-of-pack label. Search, scan or type a food; your log stays in your browser.'
+      const tags = [
+        ['og:type', 'website'], ['og:url', url], ['og:title', 'Calorie Snap'], ['og:description', desc],
+        ['og:image', url + 'social-card.jpg'], ['og:image:width', '1200'], ['og:image:height', '750'],
+        ['og:image:alt', 'Three phone screens of Calorie Snap: today with calories left and the nutrition label, a food sheet, and a week of bars against the goal'],
+      ].map(([k, v]) => `    <meta property="${k}" content="${v}" />`)
+      tags.push('    <meta name="twitter:card" content="summary_large_image" />')
+      return html.replace('</title>\n', '</title>\n' + tags.join('\n') + '\n')
+    },
+  }
+}
+
 export default defineConfig({
   base: pagesBase ?? (isElectron ? './' : '/'),
   plugins: [
     react(),
+    shareCard(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['apple-touch-icon.png', 'favicon-32.png', 'icons/*.png'],
