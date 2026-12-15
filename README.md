@@ -213,6 +213,7 @@ npm audit --audit-level=high
 npm run lint
 npm test
 npm run build
+npm run test:e2e   # first time: npx playwright install chromium
 ```
 
 The GitHub Actions workflow ([`ci.yml`](.github/workflows/ci.yml)) runs the same
@@ -220,6 +221,12 @@ dependency audit, lint, unit-test and production-build checks on every push and
 pull request without requiring an API key. The Vitest suite covers the
 Mifflin-St Jeor goal calculation, storage migration of legacy entries, the
 evaluation scoring logic and fixtures, and the model-output JSON parser.
+
+A second job runs the Playwright journeys in [`e2e/`](e2e/) against the built
+app in a phone-sized Chromium: first-run goals, adding a food by hand and then
+changing and deleting it, searching both food databases (with stubbed
+responses, so no test touches the network), and restoring a backup in a fresh
+browser.
 
 The live prompt-evaluation harness (`npm run eval`, described under
 [AI workflow](#ai-workflow)) calls the Anthropic API, so it runs in a separate,

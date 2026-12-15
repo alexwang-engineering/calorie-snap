@@ -5,3 +5,5 @@ dist-electron/
 *.log
 .DS_Store
 .claude/
+test-results/
+playwright-report/
