@@ -7,6 +7,7 @@ import { computeGoals, loadProfile, saveProfile, type UserProfile } from './serv
 import { lookupBarcode, makeCachedSearch, type FoodItem } from './services/foodData'
 import { createDetector, type Detector } from './services/barcodeScanner'
 import { REFERENCE_INTAKE, totals, type Nutrients } from './domain/nutrition'
+import { matchPastFoods } from './domain/history'
 import { DEFAULT_GOALS, type LogEntry, type MealType } from './types'
 import { ProfileSetup } from './components/ProfileSetup'
 import { FoodLabel, LevelDots } from './ui/Label'
@@ -182,7 +183,7 @@ export default function App() {
             onRemove={remove} onAdd={() => setTab('add')} hasProfile={profile !== null}
             onEdit={e => setEditing({ entry: e, meal: e.meal })} />
         ) : tab === 'add' ? (
-          <Add onPick={setPending} onAddFixed={(p, m) => { add(p, p.fixed!, undefined, m) }} meal={meal} />
+          <Add onPick={setPending} onAddFixed={(p, m) => { add(p, p.fixed!, undefined, m) }} meal={meal} past={entries} />
         ) : (
           <>
             <Week entries={entries} goal={goal} today={today} onEdit={e => setEditing({ entry: e, meal: e.meal })} onRemove={remove} />
@@ -353,7 +354,7 @@ function UsualTile({ entry, colour, onHold, onTap }: { entry: LogEntry; colour: 
 
 // ── Add ───────────────────────────────────────────────────────────────
 
-function Add({ onPick, onAddFixed, meal }: { onPick: (p: Pending) => void; onAddFixed: (p: Pending, m: MealType) => void; meal: MealType }) {
+function Add({ onPick, onAddFixed, meal, past }: { onPick: (p: Pending) => void; onAddFixed: (p: Pending, m: MealType) => void; meal: MealType; past: LogEntry[] }) {
   const [method, setMethod] = useState<Method>('search')
   const methods: Array<[Method, string, boolean]> = [
     ['search', t('搜索'), true],
@@ -371,7 +372,7 @@ function Add({ onPick, onAddFixed, meal }: { onPick: (p: Pending) => void; onAdd
         ))}
       </div>
       {!AI_AVAILABLE ? <p className="fine">{t('拍照和描述一餐需要 app 自己的服务器，所以网页版关掉了；搜索、条码和手动都能用。')}</p> : null}
-      {method === 'search' ? <Search onPick={onPick} /> : method === 'barcode' ? <Barcode onPick={onPick} /> : method === 'manual' ? <Manual onPick={onPick} /> : method === 'photo' ? <Photo onPick={onPick} /> : <Describe onAdd={p => onAddFixed(p, meal)} />}
+      {method === 'search' ? <Search onPick={onPick} past={past} /> : method === 'barcode' ? <Barcode onPick={onPick} /> : method === 'manual' ? <Manual onPick={onPick} /> : method === 'photo' ? <Photo onPick={onPick} /> : <Describe onAdd={p => onAddFixed(p, meal)} />}
     </section>
   )
 }
@@ -382,8 +383,16 @@ function itemToPending(item: FoodItem): Pending {
 
 const searchFoodsCached = makeCachedSearch()
 
-function Search({ onPick }: { onPick: (p: Pending) => void }) {
+/** A logged entry as a food to log again: per 100 g with its last weight, or its fixed values. */
+function entryToPending(e: LogEntry): Pending {
+  return e.per100g && e.grams
+    ? { name: e.name, brand: e.brand, source: e.source, code: e.code, per100g: e.per100g, grams: e.grams }
+    : { name: e.name, brand: e.brand, source: e.source, code: e.code, fixed: asNutrients(e) }
+}
+
+function Search({ onPick, past }: { onPick: (p: Pending) => void; past: LogEntry[] }) {
   const [q, setQ] = useState('')
+  const mine = useMemo(() => matchPastFoods(past, q), [past, q])
   const [state, setState] = useState<{ loading: boolean; items: FoodItem[]; failed: string[]; done: boolean }>({ loading: false, items: [], failed: [], done: false })
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   // Only the newest search may update the list: an older, slower answer
@@ -410,11 +419,30 @@ function Search({ onPick }: { onPick: (p: Pending) => void }) {
         }} />
       </label>
       <p className="fine">{t('同时查 Open Food Facts（英国包装食品）和 USDA FoodData Central。')}</p>
+      {mine.length ? (
+        <>
+          <h3 id="mine-title">{t('记过的')}</h3>
+          <ul className="results" aria-labelledby="mine-title">
+            {mine.map(({ entry, count }) => (
+              <li key={entry.id}>
+                <button type="button" onClick={() => onPick(entryToPending(entry))}>
+                  <span>
+                    <b>{entry.name}</b>
+                    <small>{[entry.brand, entry.grams ? `${entry.grams} g, ${entry.calories} kcal` : `${entry.calories} kcal`, count > 1 ? t('记过 {n} 次', { n: count }) : t('记过 1 次')].filter(Boolean).join(', ')}</small>
+                  </span>
+                  {entry.per100g ? <LevelDots per100g={entry.per100g} /> : null}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {state.loading || state.done ? <h3 id="db-title">{t('食物数据库')}</h3> : null}
+        </>
+      ) : null}
       {state.loading ? <p className="fine" role="status">{t('正在搜索…')}</p> : null}
       {state.done && state.failed.length === 2 ? <p className="warn" role="alert">{t('两个食物数据库现在都没有回应。稍后再试，或者用条码、手动输入。')}</p> : null}
       {state.done && state.failed.length === 1 ? <p className="fine">{t('{db} 暂时没有回应，下面只是另一个数据库的结果。', { db: state.failed[0] === 'usda' ? 'USDA' : 'Open Food Facts' })}</p> : null}
-      {state.done && state.items.length === 0 && state.failed.length < 2 ? <p className="empty">{t('没有找到。试试更简单的词，或者手动输入。')}</p> : null}
-      <ul className="results">
+      {state.done && state.items.length === 0 && state.failed.length < 2 ? <p className="empty">{mine.length ? t('食物数据库里没有找到。') : t('没有找到。试试更简单的词，或者手动输入。')}</p> : null}
+      <ul className="results" aria-labelledby={mine.length ? 'db-title' : undefined}>
         {state.items.map((item, i) => (
           <li key={`${item.source}-${i}`}>
             <button type="button" onClick={() => onPick(itemToPending(item))}>
