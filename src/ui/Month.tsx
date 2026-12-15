@@ -79,9 +79,12 @@ export function Month({ kcalByDay, goal, today, earliest, renderDay }: {
                   <td key={c}>
                     <button type="button" aria-pressed={picked === key} onClick={() => setPicked(picked === key ? null : key)}
                       className={'cal__day has-data' + (status ? ` cal__day--${status}` : '') + (isToday ? ' is-today' : '') + (picked === key ? ' is-picked' : '')}
-                      aria-label={[name, `${Math.round(kcal)} kcal`, status ? STATUS_TEXT[status] : t('今天')].join(', ')}>
-                      <i>{day}</i>
+                    >
+                      {/* The name starts with what is shown (the day and its kcal), so
+                          voice control users can say what they see; the rest is read out. */}
+                      <i>{day}</i>{' '}
                       <b>{Math.round(kcal)}</b>
+                      <span className="sr-only">{' kcal, ' + [name, status ? STATUS_TEXT[status] : t('今天')].join(', ')}</span>
                     </button>
                   </td>
                 )

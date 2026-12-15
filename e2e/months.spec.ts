@@ -37,7 +37,7 @@ test('month by month: averages per month, and a month opens in the calendar', as
 
   await table.getByRole('button', { name: 'October 2026' }).click()
   const october = page.getByRole('region', { name: 'October 2026' })
-  await expect(october.getByRole('button', { name: /^Tuesday 20 October, 2000 kcal, within 10% of your goal/ })).toBeVisible()
+  await expect(october.getByRole('button', { name: /^20 2000 kcal, Tuesday 20 October, within 10% of your goal/ })).toBeVisible()
   await expect(october.getByRole('heading', { name: 'October 2026', level: 2 })).toBeFocused()
   await expect(table.getByRole('button', { name: 'October 2026' })).toHaveAttribute('aria-current', 'true')
 })
