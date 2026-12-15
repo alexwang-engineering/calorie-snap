@@ -7,6 +7,7 @@ const SOURCES = [
   'src/components/ProfileSetup.tsx',
   'src/ui/Label.tsx',
   'src/ui/FoodSheet.tsx',
+  'src/ui/Month.tsx',
   'src/ui/meals.ts',
   'src/services/profileService.ts',
 ]
