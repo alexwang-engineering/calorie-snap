@@ -124,7 +124,8 @@ the switch is in the top bar.
 - **Your usual**: foods you log often become tiles; hold one to log your usual
   portion again, tap to change the portion first, undo from the message.
 - **Add**: search Open Food Facts and USDA FoodData Central together (the app
-  says if one of them is not answering), scan or type a barcode, copy the
+  says if one of them is not answering); foods you logged before show first,
+  at once and offline, with your last portion; scan or type a barcode, copy the
   per-100 g column from a pack, or use the AI photo and describe options.
 - **Food sheet**: portion stepper and the front-of-pack label, coloured low,
   medium or high by the UK criteria per 100 g (per portion above 100 g).
