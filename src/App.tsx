@@ -11,6 +11,7 @@ import { DEFAULT_GOALS, type LogEntry, type MealType } from './types'
 import { ProfileSetup } from './components/ProfileSetup'
 import { FoodLabel, LevelDots } from './ui/Label'
 import { FoodSheet } from './ui/FoodSheet'
+import { MealPicker } from './ui/MealPicker'
 import { MEALS, type Pending } from './ui/meals'
 
 // API base resolution (unchanged): localStorage override, build-time VITE_API_BASE,
@@ -150,6 +151,14 @@ export default function App() {
     setToast({ text: added || profileRestored ? t('已恢复 {n} 条记录', { n: added }) : t('备份里的记录都已经在了') })
   }
 
+  // The profile form replaces the whole screen, so put focus back on the Goals button when it closes.
+  const goalsButton = useRef<HTMLButtonElement>(null)
+  const wasEditing = useRef(false)
+  useEffect(() => {
+    if (wasEditing.current && !editingProfile) goalsButton.current?.focus()
+    wasEditing.current = editingProfile
+  }, [editingProfile])
+
   const needsSetup = profile === null && !skipped
   if (needsSetup || editingProfile) {
     return (
@@ -171,7 +180,7 @@ export default function App() {
         </div>
         <div className="top__actions">
           <button type="button" className="chip" onClick={() => switchLang(LANG === 'zh' ? 'en' : 'zh')}>{LANG === 'zh' ? 'English' : '中文'}</button>
-          <button type="button" className="chip" onClick={() => setEditingProfile(true)}>{profile ? t('目标') : t('设置目标')}</button>
+          <button ref={goalsButton} type="button" className="chip" onClick={() => setEditingProfile(true)}>{profile ? t('目标') : t('设置目标')}</button>
         </div>
       </header>
 
@@ -267,11 +276,7 @@ function Today({ goal, day, entries, usual, meal, onMeal, onUsual, onOpenUsual, 
       <section aria-labelledby="usual-title">
         <div className="row-head">
           <h2 id="usual-title">{t('常吃的')}</h2>
-          <div className="meals meals--small" role="radiogroup" aria-label={t('加到哪一餐')}>
-            {MEALS.map(([k, n]) => (
-              <button key={k} type="button" role="radio" aria-checked={meal === k} className={'chip' + (meal === k ? ' is-on' : '')} onClick={() => onMeal(k)}>{n}</button>
-            ))}
-          </div>
+          <MealPicker meal={meal} onMeal={onMeal} small />
         </div>
         {usual.length === 0 ? (
           <p className="empty">{t('记录过的食物会出现在这里，按住就能再记一份。')}</p>
