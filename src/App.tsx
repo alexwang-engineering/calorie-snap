@@ -12,6 +12,7 @@ import { ProfileSetup } from './components/ProfileSetup'
 import { FoodLabel, LevelDots } from './ui/Label'
 import { FoodSheet } from './ui/FoodSheet'
 import { MEALS, type Pending } from './ui/meals'
+import { Month } from './ui/Month'
 
 // API base resolution (unchanged): localStorage override, build-time VITE_API_BASE,
 // packaged Electron, or same origin in dev and on the LAN.
@@ -86,6 +87,12 @@ export default function App() {
 
   const goal = profile ? computeGoals(profile).calories : DEFAULT_GOALS.calories
   const todayEntries = useMemo(() => entries.filter(e => entryDay(e) === today), [entries, today])
+  const kcalByDay = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const e of entries) m.set(entryDay(e), (m.get(entryDay(e)) ?? 0) + e.calories)
+    return m
+  }, [entries])
+  const earliest = useMemo(() => [...kcalByDay.keys()].sort()[0] ?? null, [kcalByDay])
   const day = useMemo(() => totals(todayEntries.map(asNutrients)), [todayEntries])
 
   const usual = useMemo(() => {
@@ -186,6 +193,8 @@ export default function App() {
         ) : (
           <>
             <Week entries={entries} goal={goal} today={today} onEdit={e => setEditing({ entry: e, meal: e.meal })} onRemove={remove} />
+            <Month kcalByDay={kcalByDay} goal={goal} today={today} earliest={earliest}
+              renderDay={key => <MealList entries={entries.filter(e => entryDay(e) === key)} onEdit={e => setEditing({ entry: e, meal: e.meal })} onRemove={remove} level={4} />} />
             <YourData entries={entries} profile={profile} onRestore={restore} />
           </>
         )}

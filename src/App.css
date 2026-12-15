@@ -140,6 +140,25 @@
 .table td { text-align: right; }
 .plain li { display: flex; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--line); }
 
+/* ── Month ───────────────────────────────────────────── */
+.cal { width: 100%; border-collapse: separate; border-spacing: 4px; table-layout: fixed; margin: 4px -4px 8px; width: calc(100% + 8px); }
+.cal th { font-size: 12px; font-weight: 700; color: var(--muted); padding: 0 0 2px; }
+.cal td { padding: 0; height: 52px; }
+.cal__day { box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; width: 100%; height: 100%;
+  padding: 5px 4px 6px; border-radius: 8px; border: 0; background: none; font: inherit; color: var(--muted); text-align: left; }
+.cal__day i { font-style: normal; font-size: 12px; font-weight: 600; }
+.cal__day b { font-size: 13px; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.cal__day.has-data { background: var(--wash); cursor: pointer; box-shadow: inset 0 -4px 0 var(--line); }
+.cal__day.has-data i { color: var(--ink-2); }
+.cal__day--near { box-shadow: inset 0 -4px 0 var(--low) !important; }
+.cal__day--over { box-shadow: inset 0 -4px 0 var(--med) !important; }
+.cal__day.is-today { outline: 2px solid var(--ink); outline-offset: -2px; }
+.cal__day.is-picked { background: var(--ink); }
+.cal__day.is-picked i, .cal__day.is-picked b { color: var(--on-ink, #fff); }
+.cal__day.is-future i { font-weight: 500; }
+.cal__day:focus-visible { outline: 3px solid var(--med); outline-offset: 1px; }
+@media (max-width: 380px) { .cal__day b { font-size: 11px; } .cal td { height: 46px; } }
+
 /* ── Toast ───────────────────────────────────────────── */
 .toast-wrap { position: fixed; left: 0; right: 0; bottom: 84px; display: flex; justify-content: center; pointer-events: none; z-index: 30; padding: 0 16px; }
 .toast { pointer-events: auto; background: var(--ink); color: #fff; border-radius: 14px; padding: 10px 10px 10px 16px; display: flex; gap: 14px; align-items: center; font-weight: 600; max-width: 520px; }

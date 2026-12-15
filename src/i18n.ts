@@ -318,6 +318,15 @@ const EN: Record<string, string> = {
   "这不是 Calorie Snap 的备份文件。": "This is not a Calorie Snap backup file.",
   "已恢复 {n} 条记录": "Restored {n} entries",
   "备份里的记录都已经在了": "Everything in the backup is already here",
+  // Month calendar
+  '← 上个月': '← Previous month',
+  '下个月 →': 'Next month →',
+  '这个月还没有记录。': 'Nothing logged this month yet.',
+  '{month} 每天的热量': 'Calories each day in {month}',
+  '在目标的 10% 以内': 'within 10% of your goal',
+  '比目标多 10% 以上': 'more than 10% over your goal',
+  '比目标少 10% 以上': 'more than 10% under your goal',
+  '绿线：在目标的 10% 以内。黄线：比目标多 10% 以上。点一天看那天吃了什么。': 'Green line: within 10% of your goal. Amber line: more than 10% over. Tap a day to see what you ate.',
 }
 
 export function t(zh: string, vars?: Record<string, string | number>): string {
