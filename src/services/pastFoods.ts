@@ -1,0 +1,32 @@
+import type { LogEntry } from '../types'
+
+export interface PastFood {
+  /** The most recent time this food was logged (its portion is offered again). */
+  entry: LogEntry
+  count: number
+}
+
+const norm = (s: string) => s.toLowerCase().normalize('NFKC')
+
+/**
+ * Foods you have logged before whose name or brand contains every word of the
+ * query. Only entries with a per-100 g label can be logged again at a new
+ * portion, so AI estimates without one are left out. One row per food (brand +
+ * name), most often logged first, then most recent.
+ */
+export function matchPastFoods(entries: LogEntry[], query: string, limit = 4): PastFood[] {
+  const words = norm(query).split(/\s+/).filter(Boolean)
+  if (!words.length) return []
+  const byFood = new Map<string, PastFood>()
+  for (const e of entries) {
+    if (!e.per100g || !e.grams) continue
+    const hay = norm(`${e.name} ${e.brand ?? ''}`)
+    if (!words.every(w => hay.includes(w))) continue
+    const key = norm(`${e.brand ?? ''}|${e.name}`)
+    const hit = byFood.get(key)
+    byFood.set(key, { entry: hit && hit.entry.createdAt > e.createdAt ? hit.entry : e, count: (hit?.count ?? 0) + 1 })
+  }
+  return [...byFood.values()]
+    .sort((a, b) => b.count - a.count || b.entry.createdAt.localeCompare(a.entry.createdAt))
+    .slice(0, limit)
+}
