@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayStatus, monthCells, monthSummaries, shiftMonth, yearColumns } from '../src/domain/month'
+import { dayStatus, monthCells, monthNutrientSummaries, monthSummaries, shiftMonth, yearColumns, type DayNutrients } from '../src/domain/month'
 
 describe('monthCells', () => {
   it('starts on Monday with blanks before day 1', () => {
@@ -69,5 +69,34 @@ describe('yearColumns', () => {
     expect(new Set(keys).size).toBe(keys.length)
     expect(keys).toContain('2026-03-29')
     expect(keys).toContain('2026-03-30')
+  })
+})
+
+describe('monthNutrientSummaries', () => {
+  const day = (salt: number, missingSalt = 0): DayNutrients => ({ protein: 50, sat: 10, sugars: 40, salt, missing: missingSalt ? { salt: missingSalt } : {} })
+
+  it('averages a nutrient per logged day, newest month first, without today', () => {
+    const byDay = new Map([
+      ['2026-10-30', day(4)],
+      ['2026-11-02', day(6)],
+      ['2026-11-03', day(8, 1)],
+      ['2026-11-20', day(100)], // today: not over yet
+    ])
+    expect(monthNutrientSummaries(byDay, 'salt', '2026-11-20')).toEqual([
+      { month: '2026-11', days: 2, avg: 7, incomplete: 1 },
+      { month: '2026-10', days: 1, avg: 4, incomplete: 0 },
+    ])
+  })
+
+  it('never marks protein incomplete (every food has it)', () => {
+    const byDay = new Map([['2026-11-02', { ...day(6, 2) }]])
+    expect(monthNutrientSummaries(byDay, 'protein', '2026-11-20')).toEqual([{ month: '2026-11', days: 1, avg: 50, incomplete: 0 }])
+  })
+
+  it('keeps the newest months up to the limit', () => {
+    const byDay = new Map(Array.from({ length: 14 }, (_, i) => [`2025-${String((i % 12) + 1).padStart(2, '0')}-1${i < 12 ? 0 : 1}`.replace('2025', i < 12 ? '2025' : '2026'), day(5)] as const))
+    const got = monthNutrientSummaries(byDay, 'salt', '2027-01-01', 12)
+    expect(got).toHaveLength(12)
+    expect(got[0].month).toBe('2026-02')
   })
 })

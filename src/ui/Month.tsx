@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { DATE_LOCALE, t } from '../i18n'
-import { dayStatus, monthCells, monthSummaries, shiftMonth, yearColumns, type DayStatus } from '../domain/month'
+import { dayStatus, monthCells, monthNutrientSummaries, monthSummaries, shiftMonth, yearColumns, type DayNutrients, type DayStatus, type HistoryNutrient } from '../domain/month'
+import { REFERENCE_INTAKE } from '../domain/nutrition'
 
 const STATUS_TEXT: Record<DayStatus, string> = {
   near: t('在目标的 10% 以内'),
@@ -10,12 +11,17 @@ const STATUS_TEXT: Record<DayStatus, string> = {
 
 const at = (key: string) => new Date(key + 'T12:00')
 
+const NUTRIENT_CHOICES: ReadonlyArray<readonly ['kcal' | HistoryNutrient, string]> = [
+  ['kcal', t('能量')], ['protein', t('蛋白质')], ['sat', t('饱和脂肪')], ['sugars', t('糖')], ['salt', t('盐')],
+]
+
 /**
  * A month of days, each with its calories and a line showing how it went
  * against the goal. Tapping a logged day shows what was eaten, below.
  */
-export function Month({ kcalByDay, goal, today, earliest, renderDay }: {
+export function Month({ kcalByDay, totalsByDay, goal, today, earliest, renderDay }: {
   kcalByDay: Map<string, number>
+  totalsByDay: Map<string, DayNutrients>
   goal: number
   today: string
   earliest: string | null
@@ -31,6 +37,8 @@ export function Month({ kcalByDay, goal, today, earliest, renderDay }: {
   const go = (delta: number) => { setMonth(shiftMonth(year, month0, delta)); setPicked(null) }
   const heading = useRef<HTMLHeadingElement>(null)
   const summaries = monthSummaries(kcalByDay, goal, today)
+  // The month-by-month table shows energy by default, or one nutrient over the months.
+  const [shownNutrient, setShownNutrient] = useState<'kcal' | HistoryNutrient>('kcal')
   const monthName = (ym: string) => at(`${ym}-15`).toLocaleDateString(DATE_LOCALE, { month: 'long', year: 'numeric' })
   // Opens a month from the summary table, and takes focus up to the calendar.
   const open = (ym: string) => {
@@ -104,23 +112,61 @@ export function Month({ kcalByDay, goal, today, earliest, renderDay }: {
         <>
           <h3 id="year-title">{t('一年总览')}</h3>
           <YearStrip kcalByDay={kcalByDay} goal={goal} today={today} onOpen={open} />
-          <h3 id="months-title">{t('每月概览')}</h3>
-          <table className="table months" aria-labelledby="months-title">
-            <thead>
-              <tr><th scope="col">{t('月份')}</th><th scope="col">{t('天数')}</th><th scope="col">{t('每天千卡')}</th><th scope="col">{t('接近目标')}</th></tr>
-            </thead>
-            <tbody>
-              {summaries.map(m => (
-                <tr key={m.month}>
-                  <th scope="row"><button type="button" className="months__open" aria-current={m.month === shown ? 'true' : undefined} onClick={() => open(m.month)}>{monthName(m.month)}</button></th>
-                  <td>{m.days}</td>
-                  <td>{Math.round(m.avg).toLocaleString(DATE_LOCALE)}</td>
-                  <td>{m.near}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="fine">{t('接近目标：在目标的 10% 以内。只算已经过完、有记录的日子。点月份在上面的日历里打开它。')}</p>
+          <div className="months-head">
+            <h3 id="months-title">{t('每月概览')}</h3>
+            <label className="months-show">{t('显示')}{' '}
+              <select value={shownNutrient} onChange={e => setShownNutrient(e.target.value as 'kcal' | HistoryNutrient)}>
+                {NUTRIENT_CHOICES.map(([k, name]) => <option key={k} value={k}>{name}</option>)}
+              </select>
+            </label>
+          </div>
+          {shownNutrient === 'kcal' ? (
+            <>
+              <table className="table months" aria-labelledby="months-title">
+                <thead>
+                  <tr><th scope="col">{t('月份')}</th><th scope="col">{t('天数')}</th><th scope="col">{t('每天千卡')}</th><th scope="col">{t('接近目标')}</th></tr>
+                </thead>
+                <tbody>
+                  {summaries.map(m => (
+                    <tr key={m.month}>
+                      <th scope="row"><button type="button" className="months__open" aria-current={m.month === shown ? 'true' : undefined} onClick={() => open(m.month)}>{monthName(m.month)}</button></th>
+                      <td>{m.days}</td>
+                      <td>{Math.round(m.avg).toLocaleString(DATE_LOCALE)}</td>
+                      <td>{m.near}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="fine">{t('接近目标：在目标的 10% 以内。只算已经过完、有记录的日子。点月份在上面的日历里打开它。')}</p>
+            </>
+          ) : (() => {
+            const rows = monthNutrientSummaries(totalsByDay, shownNutrient, today)
+            const name = NUTRIENT_CHOICES.find(([k]) => k === shownNutrient)![1]
+            const anyIncomplete = rows.some(m => m.incomplete > 0)
+            return (
+              <>
+                <table className="table months" aria-labelledby="months-title">
+                  <thead>
+                    <tr><th scope="col">{t('月份')}</th><th scope="col">{t('天数')}</th><th scope="col">{t('每天 {nutrient}', { nutrient: name })}</th><th scope="col">{t('参考摄入量')}</th></tr>
+                  </thead>
+                  <tbody>
+                    {rows.map(m => (
+                      <tr key={m.month}>
+                        <th scope="row"><button type="button" className="months__open" aria-current={m.month === shown ? 'true' : undefined} onClick={() => open(m.month)}>{monthName(m.month)}</button></th>
+                        <td>{m.days}</td>
+                        <td>{m.avg.toLocaleString(DATE_LOCALE, { maximumFractionDigits: 1 })} g{m.incomplete ? <><span aria-hidden="true" title={t('有 {n} 天缺数据，可能偏低', { n: m.incomplete })}> *</span><span className="sr-only">{' ' + t('有 {n} 天缺数据，可能偏低', { n: m.incomplete })}</span></> : null}</td>
+                        <td>{Math.round((m.avg / REFERENCE_INTAKE[shownNutrient]) * 100)}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="fine">
+                  {t('每天平均，和成年人参考摄入量（{nutrient} {ri} 克）比。只算已经过完、有记录的日子。', { nutrient: name, ri: REFERENCE_INTAKE[shownNutrient] })}
+                  {anyIncomplete ? ` ${t('* 有些食物没有这项数据，那几天的数字可能偏低。')}` : ''}
+                </p>
+              </>
+            )
+          })()}
         </>
       ) : null}
     </section>

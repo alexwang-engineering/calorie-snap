@@ -82,3 +82,47 @@ export function yearColumns(today: string, weeks = 53): Array<Array<string | nul
   }
   return cols
 }
+
+export type HistoryNutrient = 'protein' | 'sat' | 'sugars' | 'salt'
+
+/** What a day's totals need to carry for the nutrient history. */
+export interface DayNutrients {
+  protein: number
+  sat: number
+  sugars: number
+  salt: number
+  /** Entries that didn't report a nutrient (so that day's total is a lower bound). */
+  missing: Partial<Record<'sat' | 'sugars' | 'salt', number>>
+}
+
+export interface MonthNutrient {
+  /** YYYY-MM */
+  month: string
+  /** Finished days with at least one entry. */
+  days: number
+  /** Mean per day over those days. */
+  avg: number
+  /** Days where at least one food had no value for this nutrient. */
+  incomplete: number
+}
+
+/**
+ * One line per month with finished, logged days, newest first: the average
+ * daily amount of a nutrient. Today is left out because it isn't over yet.
+ */
+export function monthNutrientSummaries(byDay: Map<string, DayNutrients>, nutrient: HistoryNutrient, today: string, limit = 12): MonthNutrient[] {
+  const by = new Map<string, MonthNutrient & { total: number }>()
+  for (const [key, d] of byDay) {
+    if (key >= today) continue
+    const month = key.slice(0, 7)
+    const s = by.get(month) ?? { month, days: 0, avg: 0, incomplete: 0, total: 0 }
+    s.days++
+    s.total += d[nutrient]
+    if (nutrient !== 'protein' && d.missing[nutrient]) s.incomplete++
+    by.set(month, s)
+  }
+  return [...by.values()]
+    .sort((a, b) => b.month.localeCompare(a.month))
+    .slice(0, limit)
+    .map(({ total, ...s }) => ({ ...s, avg: total / s.days }))
+}
