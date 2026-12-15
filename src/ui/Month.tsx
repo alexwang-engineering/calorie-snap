@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { DATE_LOCALE, t } from '../i18n'
-import { dayStatus, monthCells, monthSummaries, shiftMonth, type DayStatus } from '../domain/month'
+import { dayStatus, monthCells, monthSummaries, shiftMonth, yearColumns, type DayStatus } from '../domain/month'
 
 const STATUS_TEXT: Record<DayStatus, string> = {
   near: t('在目标的 10% 以内'),
@@ -99,6 +99,8 @@ export function Month({ kcalByDay, goal, today, earliest, renderDay }: {
       ) : null}
       {summaries.length ? (
         <>
+          <h3 id="year-title">{t('一年总览')}</h3>
+          <YearStrip kcalByDay={kcalByDay} goal={goal} today={today} onOpen={open} />
           <h3 id="months-title">{t('每月概览')}</h3>
           <table className="table months" aria-labelledby="months-title">
             <thead>
@@ -119,5 +121,52 @@ export function Month({ kcalByDay, goal, today, earliest, renderDay }: {
         </>
       ) : null}
     </section>
+  )
+}
+
+/**
+ * The last 53 weeks as one small square per day, coloured like the calendar
+ * lines. A picture for a glance: the numbers are in the table below it, so the
+ * grid itself is one image with a text summary for screen readers. Tapping a
+ * day opens its month in the calendar.
+ */
+function YearStrip({ kcalByDay, goal, today, onOpen }: {
+  kcalByDay: Map<string, number>
+  goal: number
+  today: string
+  onOpen: (ym: string) => void
+}) {
+  const cols = yearColumns(today)
+  const first = cols[0][0]!
+  const count = { near: 0, over: 0, under: 0 }
+  for (const [key, kcal] of kcalByDay) if (key >= first && key < today) count[dayStatus(kcal, goal)]++
+  const logged = count.near + count.over + count.under
+  const label = t('过去一年：记录了 {days} 天，{near} 天接近目标，{over} 天超出，{under} 天偏少。', { days: logged, near: count.near, over: count.over, under: count.under })
+  // Every other month gets a label over its first column (a phone has about
+  // seven pixels a week, too narrow for twelve names); none at the right edge.
+  const labels = cols.map((col, i) => {
+    const k = col[0]
+    if (!k || i === 0 || i > cols.length - 3 || cols[i - 1][0]!.slice(0, 7) === k.slice(0, 7)) return ''
+    const d = new Date(k + 'T12:00')
+    return d.getMonth() % 2 === 0 ? d.toLocaleDateString(DATE_LOCALE, { month: 'short' }) : ''
+  })
+  return (
+    <div className="year">
+      <div className="year__grid" role="img" aria-label={label}>
+        {cols.map((col, i) => (
+          <div key={i} className="year__col" data-month={labels[i] || undefined}>
+            {col.map((key, d) => {
+              if (!key) return <span key={d} className="year__day is-future" />
+              const kcal = kcalByDay.get(key)
+              const status = kcal === undefined || key === today ? null : dayStatus(kcal, goal)
+              return <span key={d} className={'year__day' + (status ? ` year__day--${status}` : kcal !== undefined ? ' year__day--today' : '')}
+                title={kcal === undefined ? undefined : `${key}: ${Math.round(kcal)} kcal`}
+                onClick={kcal === undefined ? undefined : () => onOpen(key.slice(0, 7))} />
+            })}
+          </div>
+        ))}
+      </div>
+      <p className="fine" aria-hidden="true">{label}</p>
+    </div>
   )
 }

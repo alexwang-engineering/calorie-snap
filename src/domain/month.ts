@@ -56,3 +56,29 @@ export function monthSummaries(kcalByDay: Map<string, number>, goal: number, tod
     .slice(0, limit)
     .map(({ total, ...s }) => ({ ...s, avg: total / s.days }))
 }
+
+/**
+ * The last `weeks` weeks up to and including the week of `today`, as columns
+ * of seven date keys (Monday first). Days after today are null.
+ */
+export function yearColumns(today: string, weeks = 53): Array<Array<string | null>> {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const key = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  const t = new Date(today + 'T12:00')
+  const monday = new Date(t)
+  monday.setDate(t.getDate() - ((t.getDay() + 6) % 7))
+  const start = new Date(monday)
+  start.setDate(monday.getDate() - 7 * (weeks - 1))
+  const cols: Array<Array<string | null>> = []
+  for (let w = 0; w < weeks; w++) {
+    const col: Array<string | null> = []
+    for (let d = 0; d < 7; d++) {
+      const day = new Date(start)
+      day.setDate(start.getDate() + w * 7 + d)
+      const k = key(day)
+      col.push(k > today ? null : k)
+    }
+    cols.push(col)
+  }
+  return cols
+}

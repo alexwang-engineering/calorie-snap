@@ -41,3 +41,28 @@ test('month by month: averages per month, and a month opens in the calendar', as
   await expect(october.getByRole('heading', { name: 'October 2026', level: 2 })).toBeFocused()
   await expect(table.getByRole('button', { name: 'October 2026' })).toHaveAttribute('aria-current', 'true')
 })
+
+test('year at a glance: one square per day, coloured like the calendar', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-10-20T12:00:00'))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Skip for now' }).click()
+  await logOn(page, '2026-10-20T12:00:00', 'Pasta', '2000') // near
+  await logOn(page, '2026-11-03T12:00:00', 'Pizza', '2600') // over
+  await logOn(page, '2026-11-04T12:00:00', 'Soup', '1000')  // under
+  await logOn(page, '2026-12-01T12:00:00', 'Toast', '300')  // today: no verdict
+
+  await nav(page, 'Week').click()
+  await expect(page.getByRole('heading', { name: 'The year at a glance' })).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Past year: 3 days logged, 1 near the goal, 1 over, 1 under.' })).toBeVisible()
+  const year = page.locator('.year__grid')
+  await expect(year.locator('.year__day--near')).toHaveCount(1)
+  await expect(year.locator('.year__day--over')).toHaveCount(1)
+  await expect(year.locator('.year__day--under')).toHaveCount(1)
+  await expect(year.locator('.year__day--today')).toHaveCount(1)
+  // The whole year fits the phone screen without scrolling sideways.
+  const box = await year.boundingBox()
+  expect(box!.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+
+  await year.locator('.year__day--near').click()
+  await expect(page.getByRole('region', { name: 'October 2026' })).toBeVisible()
+})

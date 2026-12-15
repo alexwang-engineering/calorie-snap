@@ -41,4 +41,6 @@
    with a real key, so heavy use does not hit the `DEMO_KEY` limit.
 2. **Backend and sync** — user accounts and cloud sync behind the existing
    proxy boundary.
-3. **Longer history** — views longer than a month, such as a year at a glance.
+3. **Longer history** — the Week tab now has a month calendar, the year at a
+   glance and a month-by-month table; next would be trends across years and
+   per-nutrient history (protein, salt) over months.
