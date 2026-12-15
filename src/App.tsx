@@ -51,7 +51,7 @@ export default function App() {
   const setMeal = useCallback((m: MealType) => { mealPickedAt.current = Date.now(); setMealState(m) }, [])
   const [pending, setPending] = useState<Pending | null>(null)
   const [editing, setEditing] = useState<{ entry: LogEntry; meal: MealType } | null>(null)
-  const [toast, setToast] = useState<{ text: string; undoId?: string } | null>(null)
+  const [toast, setToast] = useState<{ text: string; undoIds?: string[] } | null>(null)
 
   useEffect(() => { saveEntries(entries) }, [entries])
   useEffect(() => {
@@ -108,7 +108,7 @@ export default function App() {
       amount: grams ? `${grams} g` : undefined,
     })
     setEntries(list => [...list, entry])
-    setToast({ text: t('已加到{meal}：{name}', { meal: mealName(mealType), name: p.name }), undoId: entry.id })
+    setToast({ text: t('已加到{meal}：{name}', { meal: mealName(mealType), name: p.name }), undoIds: [entry.id] })
     return entry
   }
 
@@ -135,7 +135,17 @@ export default function App() {
     setToast({ text: t('已更新：{name}', { name: entry.name }) })
   }
 
-  const undo = (id: string) => { setEntries(list => list.filter(e => e.id !== id)); setToast({ text: t('已撤销') }) }
+  const undo = (ids: string[]) => { setEntries(list => list.filter(e => !ids.includes(e.id))); setToast({ text: t('已撤销') }) }
+  // Log a whole meal from an earlier day again, now, with the same portions.
+  const repeatMeal = (list: LogEntry[], mealType: MealType) => {
+    const fresh = list.map(e => createLogEntry({
+      name: e.name, brand: e.brand, source: e.source, meal: mealType,
+      calories: e.calories, protein: e.protein, carbs: e.carbs, fat: e.fat, sat: e.sat, sugars: e.sugars, salt: e.salt,
+      grams: e.grams, per100g: e.per100g, code: e.code, amount: e.amount, date: localKey(new Date()),
+    }))
+    setEntries(all => [...all, ...fresh])
+    setToast({ text: t('已把 {n} 样加到今天的{meal}', { n: fresh.length, meal: mealName(mealType) }), undoIds: fresh.map(e => e.id) })
+  }
   const remove = (id: string) => { setEntries(list => list.filter(e => e.id !== id)); setToast({ text: t('已删除') }) }
   const restore = (text: string) => {
     const parsed = parseBackup(text)
@@ -185,7 +195,7 @@ export default function App() {
           <Add onPick={setPending} onAddFixed={(p, m) => { add(p, p.fixed!, undefined, m) }} meal={meal} />
         ) : (
           <>
-            <Week entries={entries} goal={goal} today={today} onEdit={e => setEditing({ entry: e, meal: e.meal })} onRemove={remove} />
+            <Week entries={entries} goal={goal} today={today} onEdit={e => setEditing({ entry: e, meal: e.meal })} onRemove={remove} onRepeat={(list, m) => { repeatMeal(list, m); setTab('today') }} />
             <YourData entries={entries} profile={profile} onRestore={restore} />
           </>
         )}
@@ -220,7 +230,7 @@ export default function App() {
         {toast ? (
           <div className="toast">
             <span>{toast.text}</span>
-            {toast.undoId ? <button type="button" onClick={() => undo(toast.undoId!)}>{t('撤销')}</button> : null}
+            {toast.undoIds ? <button type="button" onClick={() => undo(toast.undoIds!)}>{t('撤销')}</button> : null}
           </div>
         ) : null}
       </div>
@@ -293,7 +303,7 @@ function Today({ goal, day, entries, usual, meal, onMeal, onUsual, onOpenUsual, 
 }
 
 /** The day's entries grouped by meal; tap one to change it, × to delete it. */
-function MealList({ entries, onEdit, onRemove, level = 3 }: { entries: LogEntry[]; onEdit: (e: LogEntry) => void; onRemove: (id: string) => void; level?: 3 | 4 }) {
+function MealList({ entries, onEdit, onRemove, onRepeat, level = 3 }: { entries: LogEntry[]; onEdit: (e: LogEntry) => void; onRemove: (id: string) => void; onRepeat?: (list: LogEntry[], meal: MealType) => void; level?: 3 | 4 }) {
   const Heading = level === 4 ? 'h4' : 'h3'
   return (
     <>
@@ -317,6 +327,7 @@ function MealList({ entries, onEdit, onRemove, level = 3 }: { entries: LogEntry[
                 </li>
               ))}
             </ul>
+            {onRepeat ? <button type="button" className="chip repeat" onClick={() => onRepeat(list, k)}>{t('今天再记一次这顿{meal}', { meal: n })}</button> : null}
           </div>
         )
       })}
@@ -625,7 +636,7 @@ function YourData({ entries, profile, onRestore }: { entries: LogEntry[]; profil
 
 // ── Week ──────────────────────────────────────────────────────────────
 
-function Week({ entries, goal, today, onEdit, onRemove }: { entries: LogEntry[]; goal: number; today: string; onEdit: (e: LogEntry) => void; onRemove: (id: string) => void }) {
+function Week({ entries, goal, today, onEdit, onRemove, onRepeat }: { entries: LogEntry[]; goal: number; today: string; onEdit: (e: LogEntry) => void; onRemove: (id: string) => void; onRepeat: (list: LogEntry[], meal: MealType) => void }) {
   const [picked, setPicked] = useState<string | null>(null)
   // 0 = the 7 days ending today, 1 = the 7 days before those, and so on.
   const [back, setBack] = useState(0)
@@ -674,7 +685,7 @@ function Week({ entries, goal, today, onEdit, onRemove }: { entries: LogEntry[];
         return (
           <div className="day-detail">
             <h3>{new Date(picked + 'T12:00').toLocaleDateString(DATE_LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })}<span>{Math.round(d.total.kcal)} kcal</span></h3>
-            {d.list.length ? <MealList entries={d.list} onEdit={onEdit} onRemove={onRemove} level={4} /> : <p className="empty">{t('这天没有记录。')}</p>}
+            {d.list.length ? <MealList entries={d.list} onEdit={onEdit} onRemove={onRemove} onRepeat={picked === today ? undefined : onRepeat} level={4} /> : <p className="empty">{t('这天没有记录。')}</p>}
           </div>
         )
       })() : null}
