@@ -47,7 +47,7 @@ test('an earlier day shows in the week and the month, and its meal can be logged
   await expect(month.getByText('Nothing logged this month yet.')).toBeVisible()
   await month.getByRole('button', { name: '← Previous month' }).click()
   const november = page.getByRole('region', { name: 'November 2026' })
-  const day = november.getByRole('button', { name: /^Saturday 28 November, 380 kcal, / })
+  const day = november.getByRole('button', { name: /^28 380 kcal, Saturday 28 November, / })
   await expect(day).toBeVisible()
   await expect(november.getByRole('button', { name: '← Previous month' })).toBeDisabled()
   await day.click()
