@@ -4,7 +4,7 @@ import { DATE_LOCALE, LANG, switchLang, t } from './i18n'
 import { createLogEntry, loadEntries, saveEntries, updateLogEntry } from './services/logService'
 import { backupFileName, buildBackup, entriesToCsv, mergeEntries, parseBackup } from './services/backup'
 import { computeGoals, loadProfile, saveProfile, type UserProfile } from './services/profileService'
-import { lookupBarcode, searchFoods, type FoodItem } from './services/foodData'
+import { lookupBarcode, makeCachedSearch, type FoodItem } from './services/foodData'
 import { createDetector, type Detector } from './services/barcodeScanner'
 import { REFERENCE_INTAKE, totals, type Nutrients } from './domain/nutrition'
 import { DEFAULT_GOALS, type LogEntry, type MealType } from './types'
@@ -380,14 +380,21 @@ function itemToPending(item: FoodItem): Pending {
   return { name: item.name, brand: item.brand, source: item.source, code: item.code, per100g: item.per100g, grams: item.portionGrams, image: item.image }
 }
 
+const searchFoodsCached = makeCachedSearch()
+
 function Search({ onPick }: { onPick: (p: Pending) => void }) {
   const [q, setQ] = useState('')
   const [state, setState] = useState<{ loading: boolean; items: FoodItem[]; failed: string[]; done: boolean }>({ loading: false, items: [], failed: [], done: false })
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Only the newest search may update the list: an older, slower answer
+  // (for "ban" while you have typed "banana") must not replace it.
+  const latest = useRef(0)
   const run = useCallback(async (query: string) => {
+    const id = ++latest.current
     if (!query.trim()) { setState({ loading: false, items: [], failed: [], done: false }); return }
     setState(s => ({ ...s, loading: true }))
-    const result = await searchFoods(query)
+    const result = await searchFoodsCached(query)
+    if (id !== latest.current) return
     setState({ loading: false, items: result.items, failed: result.failed, done: true })
   }, [])
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
