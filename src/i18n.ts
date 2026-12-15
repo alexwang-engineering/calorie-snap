@@ -206,6 +206,8 @@ const EN: Record<string, string> = {
   "已加到{meal}：{name}": "Added to {meal}: {name}",
   "已撤销": "Undone",
   "已删除": "Deleted",
+  "已把 {n} 样加到今天的{meal}": "Added {n} foods to today's {meal}",
+  "今天再记一次这顿{meal}": "Log this {meal} again today",
   "已删除：{name}": "Deleted: {name}",
   "已恢复：{name}": "Restored: {name}",
   "主导航": "Main",

@@ -415,4 +415,5 @@
   .profile-option-grid--three {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}.results-title { font-size: 15px; margin: 14px 0 4px; }
+}.meal .repeat { margin-top: 8px; }
+.results-title { font-size: 15px; margin: 14px 0 4px; }
