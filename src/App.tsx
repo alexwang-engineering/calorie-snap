@@ -51,7 +51,8 @@ export default function App() {
   const setMeal = useCallback((m: MealType) => { mealPickedAt.current = Date.now(); setMealState(m) }, [])
   const [pending, setPending] = useState<Pending | null>(null)
   const [editing, setEditing] = useState<{ entry: LogEntry; meal: MealType } | null>(null)
-  const [toast, setToast] = useState<{ text: string; undoId?: string } | null>(null)
+  // undoId: an entry just added (undo removes it). restore: an entry just deleted (undo puts it back).
+  const [toast, setToast] = useState<{ text: string; undoId?: string; restore?: LogEntry } | null>(null)
 
   useEffect(() => { saveEntries(entries) }, [entries])
   useEffect(() => {
@@ -136,7 +137,15 @@ export default function App() {
   }
 
   const undo = (id: string) => { setEntries(list => list.filter(e => e.id !== id)); setToast({ text: t('已撤销') }) }
-  const remove = (id: string) => { setEntries(list => list.filter(e => e.id !== id)); setToast({ text: t('已删除') }) }
+  const remove = (id: string) => {
+    const gone = entries.find(e => e.id === id)
+    setEntries(list => list.filter(e => e.id !== id))
+    setToast({ text: gone ? t('已删除：{name}', { name: gone.name }) : t('已删除'), restore: gone })
+  }
+  const unremove = (entry: LogEntry) => {
+    setEntries(list => (list.some(e => e.id === entry.id) ? list : [...list, entry].sort((a, b) => a.createdAt.localeCompare(b.createdAt))))
+    setToast({ text: t('已恢复：{name}', { name: entry.name }) })
+  }
   const restore = (text: string) => {
     const parsed = parseBackup(text)
     if (!parsed.ok) {
@@ -221,6 +230,7 @@ export default function App() {
           <div className="toast">
             <span>{toast.text}</span>
             {toast.undoId ? <button type="button" onClick={() => undo(toast.undoId!)}>{t('撤销')}</button> : null}
+            {toast.restore ? <button type="button" onClick={() => unremove(toast.restore!)}>{t('撤销')}</button> : null}
           </div>
         ) : null}
       </div>
