@@ -339,6 +339,8 @@ const EN: Record<string, string> = {
   '绿线：在目标的 10% 以内。黄线：比目标多 10% 以上。点一天看那天吃了什么。': 'Green line: within 10% of your goal. Amber line: more than 10% over. Tap a day to see what you ate.',
   // Month by month
   '每月概览': 'Month by month',
+  '一年总览': 'The year at a glance',
+  '过去一年：记录了 {days} 天，{near} 天接近目标，{over} 天超出，{under} 天偏少。': 'Past year: {days} days logged, {near} near the goal, {over} over, {under} under.',
   '月份': 'Month',
   '天数': 'Days',
   '每天千卡': 'kcal a day',
