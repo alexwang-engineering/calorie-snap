@@ -138,3 +138,14 @@ test('a tab opens at its top, and arrow keys move between ways to add', async ({
   await page.keyboard.press('End')
   await expect(page.getByRole('tab', { name: 'Describe' })).toBeFocused()
 })
+
+test('the message after Undo goes away by itself', async ({ page }) => {
+  await start(page)
+  await fillByHand(page, { name: 'Apple', grams: '100', kcal: '52' })
+  await addIt(page)
+  const toast = page.locator('.toast')
+  await toast.getByRole('button', { name: 'Undo' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(toast).toHaveText('Undone')
+  await expect(toast).toBeHidden({ timeout: 7000 })
+})

@@ -71,9 +71,10 @@ export default function App() {
   useEffect(() => { setSaveFailed(!saveEntries(entries)) }, [entries])
   // A message with Undo stays a little longer, and waits while you point at it or focus it.
   const [toastHeld, setToastHeld] = useState(false)
+  // Pressing Undo removes the focused button without a blur, so each message starts unheld.
+  useEffect(() => { setToastHeld(false) }, [toast])
   useEffect(() => {
-    if (!toast) { setToastHeld(false); return }
-    if (toastHeld) return
+    if (!toast || toastHeld) return
     const id = setTimeout(() => setToast(null), toast.undoIds || toast.restore ? 8000 : 5000)
     return () => clearTimeout(id)
   }, [toast, toastHeld])
