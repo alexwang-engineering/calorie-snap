@@ -398,6 +398,8 @@ const EN: Record<string, string> = {
   "分享这一天": "Share this day",
   "已复制这一天的记录": "This day has been copied",
   "没能分享，再试一次": "That could not be shared. Try again.",
+  "不对的去掉勾，只加上勾着的。": "Untick anything that is wrong. Only ticked foods are added.",
+  "加上勾着的 {n} 样": "Add the {n} ticked",
 }
 
 export function t(zh: string, vars?: Record<string, string | number>): string {
