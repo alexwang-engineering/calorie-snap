@@ -108,3 +108,14 @@ test('a broken screen offers a way back and a backup', async ({ page }) => {
   await page.getByRole('button', { name: 'Open again' }).click()
   await expect(eaten(page).getByRole('button', { name: /^Apple/ })).toBeVisible()
 })
+
+test('a picked day shows its nutrition label', async ({ page }) => {
+  await start(page)
+  await fillByHand(page, { name: 'Apple', grams: '100', kcal: '500' })
+  await addIt(page)
+  await nav(page, 'Week').click()
+  await page.getByRole('group', { name: /calories each day/i }).getByRole('button', { name: /500 kcal/ }).click()
+  await expect(page.locator('.day-detail').getByRole('group', { name: 'Nutrition label' })).toContainText('25%')
+  await page.locator('.month').getByRole('button', { name: /500 kcal/ }).click()
+  await expect(page.locator('.month .day-detail').getByRole('group', { name: 'Nutrition label' })).toContainText('25%')
+})

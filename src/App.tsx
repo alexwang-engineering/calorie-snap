@@ -322,7 +322,10 @@ export default function App() {
           <>
             <Week entries={entries} goal={goal} today={today} onEdit={e => setEditing({ entry: e, meal: e.meal })} onRemove={remove} onRepeat={(list, m) => { repeatMeal(list, m); setTab('today') }} />
             <Month kcalByDay={kcalByDay} totalsByDay={totalsByDay} goal={goal} today={today} earliest={earliest}
-              renderDay={key => <MealList entries={entries.filter(e => entryDay(e) === key)} onEdit={e => setEditing({ entry: e, meal: e.meal })} onRemove={remove} level={4} />} />
+              renderDay={key => <>
+                {totalsByDay.has(key) ? <FoodLabel portion={totalsByDay.get(key)!} /> : null}
+                <MealList entries={entries.filter(e => entryDay(e) === key)} onEdit={e => setEditing({ entry: e, meal: e.meal })} onRemove={remove} level={4} />
+              </>} />
             <FindInLog entries={entries} onEdit={e => setEditing({ entry: e, meal: e.meal })} />
             <YourData entries={entries} profile={profile} onRestore={restore} />
           </>
@@ -915,6 +918,7 @@ function Week({ entries, goal, today, onEdit, onRemove, onRepeat }: { entries: L
         return (
           <div className="day-detail">
             <h3>{new Date(picked + 'T12:00').toLocaleDateString(DATE_LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })}<span>{Math.round(d.total.kcal)} kcal</span></h3>
+            {d.list.length ? <FoodLabel portion={d.total} /> : null}
             {d.list.length ? <MealList entries={d.list} onEdit={onEdit} onRemove={onRemove} onRepeat={picked === today ? undefined : onRepeat} level={4} /> : <p className="empty">{t('这天没有记录。')}</p>}
           </div>
         )
