@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createLogEntry, damagedLog, loadEntries, loadFavorites, updateLogEntry } from '../src/services/logService'
+import { createLogEntry, damagedLog, loadEntries, loadFavorites, migrateEntry, updateLogEntry } from '../src/services/logService'
 
 describe('loadEntries migration', () => {
   beforeEach(() => localStorage.clear())
@@ -23,6 +23,12 @@ describe('loadEntries migration', () => {
     expect(toast).toMatchObject({ name: 'Toast', calories: 120, source: 'openfoodfacts', meal: 'breakfast', date: '2026-11-01' })
     expect(junk).toMatchObject({ name: 'Unknown food', calories: 0, source: 'manual', meal: 'lunch' })
     expect(junk.id).toBeTruthy()
+  })
+
+  it('gives an entry with a broken time stamp its day, or today', () => {
+    const at = (fields: object) => migrateEntry({ name: 'Tea', ...fields }).createdAt
+    expect(new Date(at({ createdAt: 'yesterday', date: '2026-11-01' })).getDate()).toBe(1)
+    expect(Number.isNaN(Date.parse(at({ createdAt: 'yesterday' })))).toBe(false)
   })
 
   it('puts an unreadable log aside before it can be overwritten', () => {

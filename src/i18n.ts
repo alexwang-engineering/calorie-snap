@@ -387,6 +387,9 @@ const EN: Record<string, string> = {
   "食物或品牌": "Food or brand",
   "没有记过这个。": "Not in your log.",
   "，下面是最近的 {n} 次": ", showing the latest {n}",
+  "页面出错了": "Something went wrong",
+  "你的记录还在这个浏览器里。先重新打开试试；要是还不行，下载一份备份。": "Your log is still in this browser. Try opening the page again. If that does not help, download a backup.",
+  "重新打开": "Open again",
 }
 
 export function t(zh: string, vars?: Record<string, string | number>): string {

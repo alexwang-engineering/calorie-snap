@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import './App.css'
 import { DATE_LOCALE, LANG, switchLang, t } from './i18n'
 import { createLogEntry, loadEntries, saveEntries, updateLogEntry, damagedLog, ENTRIES_KEY } from './services/logService'
-import { backupDue, backupFileName, buildBackup, daysSinceBackup, entriesToCsv, mergeEntries, noteBackup, parseBackup, remindLater } from './services/backup'
+import { download, downloadBackup } from './services/download'
+import { backupDue, backupFileName, daysSinceBackup, entriesToCsv, mergeEntries, parseBackup, remindLater } from './services/backup'
 import { PROFILE_KEY, computeGoals, loadProfile, saveProfile, type UserProfile } from './services/profileService'
 import { lookupBarcode, makeCachedSearch, type FoodItem } from './services/foodData'
 import { barcodeProblem, cleanBarcode } from './domain/barcode'
@@ -816,22 +817,6 @@ function FindInLog({ entries, onEdit }: { entries: LogEntry[]; onEdit: (e: LogEn
 }
 
 // ── Your data: backup, restore and spreadsheet export ─────────────
-
-function download(name: string, type: string, body: string) {
-  const url = URL.createObjectURL(new Blob([body], { type }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
-function downloadBackup(entries: LogEntry[], profile: UserProfile | null) {
-  download(backupFileName('json'), 'application/json', JSON.stringify(buildBackup(entries, profile), null, 1))
-  noteBackup()
-}
 
 function YourData({ entries, profile, onRestore }: { entries: LogEntry[]; profile: UserProfile | null; onRestore: (text: string) => void }) {
   const file = useRef<HTMLInputElement>(null)

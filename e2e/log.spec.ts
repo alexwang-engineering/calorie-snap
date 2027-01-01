@@ -93,3 +93,18 @@ test('an entry can be renamed', async ({ page }) => {
   await page.getByRole('button', { name: 'Save changes' }).click()
   await expect(eaten(page).getByRole('button', { name: /^Banana 100 g.*, 89 kcal/ })).toBeVisible()
 })
+
+test('a broken screen offers a way back and a backup', async ({ page }) => {
+  await start(page)
+  await fillByHand(page, { name: 'Apple', grams: '100', kcal: '52' })
+  await addIt(page)
+  await page.evaluate(() => {
+    Date.prototype.toLocaleDateString = () => { throw new Error('made up for this test') }
+    const page = globalThis as any
+    page.document.querySelector('nav button:last-child').click()
+  })
+  await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible()
+  await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download backup' }).click()])
+  await page.getByRole('button', { name: 'Open again' }).click()
+  await expect(eaten(page).getByRole('button', { name: /^Apple/ })).toBeVisible()
+})

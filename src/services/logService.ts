@@ -44,8 +44,9 @@ export function migrateEntry(raw: Record<string, unknown>): LogEntry {
     : undefined
 
   // Date: prefer explicit date field, fall back to slicing createdAt
-  const createdAt = typeof raw.createdAt === 'string' && raw.createdAt
-    ? raw.createdAt
+  const readable = (v: unknown): v is string => typeof v === 'string' && !Number.isNaN(Date.parse(v))
+  const createdAt = readable(raw.createdAt) ? raw.createdAt
+    : readable(raw.date) ? new Date(`${raw.date.slice(0, 10)}T12:00`).toISOString()
     : new Date().toISOString()
   const date = typeof raw.date === 'string' && raw.date
     ? raw.date
