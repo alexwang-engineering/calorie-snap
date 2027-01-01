@@ -372,6 +372,7 @@ const EN: Record<string, string> = {
   "这个条码里有一位不对，对照包装再看一下。": "One digit of this barcode is wrong. Please compare it with the pack.",
   "照片里没认出食物。换一张更近、更亮的，或者改用手动输入。": "No food was recognised in this photo. Try one that is closer and brighter, or enter the food by hand.",
   "离今天的目标还有多远": "Progress to today's goals",
+  "和昨天的{meal}一样": "Same {meal} as yesterday",
 }
 
 export function t(zh: string, vars?: Record<string, string | number>): string {

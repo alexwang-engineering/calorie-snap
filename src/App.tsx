@@ -113,6 +113,11 @@ export default function App() {
   const goals = profile ? computeGoals(profile) : DEFAULT_GOALS
   const goal = goals.calories
   const todayEntries = useMemo(() => entries.filter(e => entryDay(e) === today), [entries, today])
+  const yesterdayEntries = useMemo(() => {
+    const d = new Date(`${today}T12:00`)
+    d.setDate(d.getDate() - 1)
+    return entries.filter(e => entryDay(e) === localKey(d))
+  }, [entries, today])
   const kcalByDay = useMemo(() => {
     const m = new Map<string, number>()
     for (const e of entries) m.set(entryDay(e), (m.get(entryDay(e)) ?? 0) + e.calories)
@@ -276,7 +281,7 @@ export default function App() {
 
       <main className="main" id="main">
         {tab === 'today' ? (
-          <Today goals={goals} day={day} entries={todayEntries} usual={usual} meal={meal} onMeal={setMeal} onUsual={logUsual}
+          <Today goals={goals} day={day} entries={todayEntries} usual={usual} meal={meal} onMeal={setMeal} onUsual={logUsual} yesterday={yesterdayEntries} onRepeat={repeatMeal}
             onOpenUsual={e => setPending(entryToPending(e))}
             onRemove={remove} onAdd={() => setTab('add')} hasProfile={profile !== null}
             onEdit={e => setEditing({ entry: e, meal: e.meal })} />
@@ -336,13 +341,16 @@ function opt(v: number | undefined, digits = 1) { return v === undefined ? undef
 
 // ── Today ─────────────────────────────────────────────────────────────
 
-function Today({ goals, day, entries, usual, meal, onMeal, onUsual, onOpenUsual, onRemove, onAdd, hasProfile, onEdit }: {
+function Today({ yesterday, onRepeat, goals, day, entries, usual, meal, onMeal, onUsual, onOpenUsual, onRemove, onAdd, hasProfile, onEdit }: {
+  yesterday: LogEntry[]; onRepeat: (list: LogEntry[], meal: MealType) => void
   goals: MacroGoals; day: ReturnType<typeof totals>; entries: LogEntry[]; usual: Array<{ entry: LogEntry; count: number }>
   meal: MealType; onMeal: (m: MealType) => void; onUsual: (e: LogEntry) => void; onOpenUsual: (e: LogEntry) => void
   onRemove: (id: string) => void; onAdd: () => void; hasProfile: boolean; onEdit: (e: LogEntry) => void
 }) {
   const goal = goals.calories
   const left = Math.round(goal - day.kcal)
+  // Nothing logged for this meal yet, and yesterday there was: offer the same again.
+  const again = entries.some(e => e.meal === meal) ? [] : yesterday.filter(e => e.meal === meal)
   const missingNote = Object.keys(day.missing).length > 0
   return (
     <>
@@ -390,6 +398,11 @@ function Today({ goals, day, entries, usual, meal, onMeal, onUsual, onOpenUsual,
             <button type="button" className="tile tile--new" onClick={onAdd}><b>{t('别的食物')}</b><small>{t('搜索、扫码或手动输入')}</small></button>
           </div>
         )}
+        {again.length ? (
+          <button type="button" className="chip again" onClick={() => onRepeat(again, meal)}>
+            {t('和昨天的{meal}一样', { meal: mealName(meal) })}<small>{again.map(e => e.name).join(', ')}</small>
+          </button>
+        ) : null}
         {usual.length ? <p className="fine">{t('按住半秒记一份常用份量；点一下可以先改份量。')}</p> : null}
       </section>
 
