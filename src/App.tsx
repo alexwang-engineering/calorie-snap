@@ -10,7 +10,7 @@ import { preparePhoto } from './services/photo'
 import { createDetector, type Detector } from './services/barcodeScanner'
 import { matchPastFoods, pastFoodByCode } from './services/pastFoods'
 import { REFERENCE_INTAKE, totals, type Nutrients } from './domain/nutrition'
-import { DEFAULT_GOALS, type LogEntry, type MealType } from './types'
+import { DEFAULT_GOALS, type LogEntry, type MacroGoals, type MealType } from './types'
 import { ProfileSetup } from './components/ProfileSetup'
 import { FoodLabel, LevelDots } from './ui/Label'
 import { FoodSheet } from './ui/FoodSheet'
@@ -110,7 +110,8 @@ export default function App() {
     }
   }, [])
 
-  const goal = profile ? computeGoals(profile).calories : DEFAULT_GOALS.calories
+  const goals = profile ? computeGoals(profile) : DEFAULT_GOALS
+  const goal = goals.calories
   const todayEntries = useMemo(() => entries.filter(e => entryDay(e) === today), [entries, today])
   const kcalByDay = useMemo(() => {
     const m = new Map<string, number>()
@@ -270,7 +271,7 @@ export default function App() {
 
       <main className="main" id="main">
         {tab === 'today' ? (
-          <Today goal={goal} day={day} entries={todayEntries} usual={usual} meal={meal} onMeal={setMeal} onUsual={logUsual}
+          <Today goals={goals} day={day} entries={todayEntries} usual={usual} meal={meal} onMeal={setMeal} onUsual={logUsual}
             onOpenUsual={e => setPending(entryToPending(e))}
             onRemove={remove} onAdd={() => setTab('add')} hasProfile={profile !== null}
             onEdit={e => setEditing({ entry: e, meal: e.meal })} />
@@ -330,11 +331,12 @@ function opt(v: number | undefined, digits = 1) { return v === undefined ? undef
 
 // ── Today ─────────────────────────────────────────────────────────────
 
-function Today({ goal, day, entries, usual, meal, onMeal, onUsual, onOpenUsual, onRemove, onAdd, hasProfile, onEdit }: {
-  goal: number; day: ReturnType<typeof totals>; entries: LogEntry[]; usual: Array<{ entry: LogEntry; count: number }>
+function Today({ goals, day, entries, usual, meal, onMeal, onUsual, onOpenUsual, onRemove, onAdd, hasProfile, onEdit }: {
+  goals: MacroGoals; day: ReturnType<typeof totals>; entries: LogEntry[]; usual: Array<{ entry: LogEntry; count: number }>
   meal: MealType; onMeal: (m: MealType) => void; onUsual: (e: LogEntry) => void; onOpenUsual: (e: LogEntry) => void
   onRemove: (id: string) => void; onAdd: () => void; hasProfile: boolean; onEdit: (e: LogEntry) => void
 }) {
+  const goal = goals.calories
   const left = Math.round(goal - day.kcal)
   const missingNote = Object.keys(day.missing).length > 0
   return (
@@ -358,6 +360,16 @@ function Today({ goal, day, entries, usual, meal, onMeal, onUsual, onOpenUsual, 
           })}
           {missingNote ? ` ${t('有些食物缺少数据，所以总数可能偏低。')}` : ''}
         </p>
+        <h3 id="macros-title">{t('离今天的目标还有多远')}</h3>
+        <ul className="macros" aria-labelledby="macros-title">
+          {([['protein', t('蛋白质')], ['carbs', t('碳水')], ['fat', t('脂肪')]] as const).map(([k, name]) => (
+            <li key={k}>
+              <span>{name}</span>{' '}
+              <b>{Math.round(day[k])} / {goals[k]} g</b>
+              <i aria-hidden="true"><i style={{ width: `${Math.min(100, (day[k] / Math.max(1, goals[k])) * 100)}%` }} /></i>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section aria-labelledby="usual-title">
