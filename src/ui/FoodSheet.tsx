@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../i18n'
 import { forPortion, type Nutrients } from '../domain/nutrition'
+import { parseAmount } from '../domain/number'
 import type { EntrySource, MealType } from '../types'
 import { MEALS, type Pending } from './meals'
 import { MealPicker } from './MealPicker'
@@ -22,7 +23,12 @@ export function FoodSheet({ pending, meal, onMeal, onSave, onClose, saveLabel }:
   onClose: () => void
   saveLabel?: string
 }) {
-  const [grams, setGrams] = useState(pending.grams ?? 100)
+  // Kept as typed, so "12." on the way to "12.5" is not rewritten under your thumb.
+  const [typed, setTyped] = useState(String(pending.grams ?? 100))
+  const parsed = parseAmount(typed)
+  const grams = parsed !== undefined && parsed > 0 ? parsed : 0
+  const setGrams = (g: number) => setTyped(String(Math.round(g * 10) / 10))
+  const canSave = !pending.per100g || grams > 0
   const close = useRef<HTMLButtonElement>(null)
   const dialog = useRef<HTMLDivElement>(null)
   useDialogFocus(dialog)
@@ -34,7 +40,7 @@ export function FoodSheet({ pending, meal, onMeal, onSave, onClose, saveLabel }:
   }, [onClose])
 
   const portion = pending.per100g ? forPortion(pending.per100g, grams) : pending.fixed!
-  const step = grams >= 200 ? 25 : 10
+  const step = grams >= 200 ? 25 : grams > 10 ? 10 : 1
 
   return (
     <div ref={dialog} className="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
@@ -49,9 +55,9 @@ export function FoodSheet({ pending, meal, onMeal, onSave, onClose, saveLabel }:
         {pending.per100g ? (
           <div className="portion">
             <span className="portion__label">{t('份量')}</span>
-            <button type="button" className="step" onClick={() => setGrams(Math.max(5, grams - step))} aria-label={t('减少')}>−</button>
+            <button type="button" className="step" onClick={() => setGrams(Math.max(1, grams - step))} aria-label={t('减少')}>−</button>
             <label className="portion__value">
-              <input inputMode="decimal" value={grams} onChange={e => setGrams(Math.max(0, Number(e.target.value) || 0))} aria-label={t('克数')} />
+              <input inputMode="decimal" value={typed} onChange={e => setTyped(e.target.value)} aria-label={t('克数')} aria-invalid={!canSave} />
               <span>g</span>
             </label>
             <button type="button" className="step" onClick={() => setGrams(grams + step)} aria-label={t('增加')}>+</button>
@@ -60,6 +66,8 @@ export function FoodSheet({ pending, meal, onMeal, onSave, onClose, saveLabel }:
             ) : null}
           </div>
         ) : null}
+
+        {canSave ? null : <p className="warn" role="alert">{t('请输入大于 0 的克数。')}</p>}
 
         <FoodLabel portion={portion} per100g={pending.per100g} portionGrams={pending.per100g ? grams : undefined} size="large" />
         <p className="fine">
@@ -70,7 +78,7 @@ export function FoodSheet({ pending, meal, onMeal, onSave, onClose, saveLabel }:
         </p>
 
         <MealPicker meal={meal} onMeal={onMeal} />
-        <button type="button" className="primary" onClick={() => onSave(portion, pending.per100g ? grams : undefined)}>
+        <button type="button" className="primary" disabled={!canSave} onClick={() => onSave(portion, pending.per100g ? grams : undefined)}>
           {saveLabel ?? t('加到{meal}', { meal: MEALS.find(([k]) => k === meal)![1] })}
         </button>
       </div>

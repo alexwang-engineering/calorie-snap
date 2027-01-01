@@ -352,6 +352,7 @@ const EN: Record<string, string> = {
   '每天千卡': 'kcal a day',
   '接近目标': 'Near goal',
   '接近目标：在目标的 10% 以内。只算已经过完、有记录的日子。点月份在上面的日历里打开它。': 'Near goal: within 10% of it. Only finished days with entries count. Tap a month to open it in the calendar above.',
+  "请输入大于 0 的克数。": "Enter a weight above 0 g.",
 }
 
 export function t(zh: string, vars?: Record<string, string | number>): string {
