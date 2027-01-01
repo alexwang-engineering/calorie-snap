@@ -122,3 +122,19 @@ test('the browser is asked once to keep the log, when the first food is added', 
   }
   expect(await asked()).toBe(1)
 })
+
+test('a tab opens at its top, and arrow keys move between ways to add', async ({ page }) => {
+  await start(page)
+  await nav(page, 'Week').click()
+  await page.mouse.wheel(0, 2000)
+  await expect.poll(() => page.evaluate('scrollY')).toBeGreaterThan(50)
+  await nav(page, 'Today').click()
+  await expect.poll(() => page.evaluate('scrollY')).toBe(0)
+  await nav(page, 'Add').click()
+  await page.getByRole('tab', { name: 'Search' }).focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('tab', { name: 'Barcode' })).toBeFocused()
+  await expect(page.getByRole('tab', { name: 'Barcode' })).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('End')
+  await expect(page.getByRole('tab', { name: 'Describe' })).toBeFocused()
+})

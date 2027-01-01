@@ -15,6 +15,7 @@ import { ProfileSetup } from './components/ProfileSetup'
 import { FoodLabel, LevelDots } from './ui/Label'
 import { FoodSheet } from './ui/FoodSheet'
 import { MANUAL_FIELDS, readManual } from './ui/manualEntry'
+import { radioKeyTarget } from './ui/dialogFocus'
 import { MealPicker } from './ui/MealPicker'
 import { MEALS, type Pending } from './ui/meals'
 import { Month } from './ui/Month'
@@ -250,6 +251,13 @@ export default function App() {
     if (profileRestored) setProfile(saveProfile(parsed.profile!, parsed.profile))
     setToast({ text: added || profileRestored ? t('已恢复 {n} 条记录', { n: added }) : t('备份里的记录都已经在了') })
   }
+
+  // Each tab starts at its top, not where the last one was scrolled to.
+  const shownTab = useRef(tab)
+  useEffect(() => {
+    if (shownTab.current !== tab) window.scrollTo(0, 0)
+    shownTab.current = tab
+  }, [tab])
 
   // The profile form replaces the whole screen, so put focus back on the Goals button when it closes.
   const goalsButton = useRef<HTMLButtonElement>(null)
@@ -508,9 +516,16 @@ function Add({ onPick, onAddAll, entries }: { onPick: (p: Pending) => void; onAd
   return (
     <section aria-labelledby="add-title">
       <h2 id="add-title">{t('添加食物')}</h2>
-      <div className="methods" role="tablist" aria-label={t('添加方式')}>
+      <div className="methods" role="tablist" aria-label={t('添加方式')} onKeyDown={e => {
+        const usable = methods.filter(([, , ok]) => ok)
+        const next = radioKeyTarget(e.key, usable.findIndex(([k]) => k === method), usable.length)
+        if (next === null) return
+        e.preventDefault()
+        setMethod(usable[next][0])
+        e.currentTarget.querySelectorAll<HTMLButtonElement>('button:enabled')[next].focus()
+      }}>
         {methods.map(([k, n, ok]) => (
-          <button key={k} type="button" role="tab" aria-selected={method === k} className={'chip' + (method === k ? ' is-on' : '')} disabled={!ok} onClick={() => setMethod(k)}>{n}</button>
+          <button key={k} type="button" role="tab" aria-selected={method === k} tabIndex={method === k ? 0 : -1} className={'chip' + (method === k ? ' is-on' : '')} disabled={!ok} onClick={() => setMethod(k)}>{n}</button>
         ))}
       </div>
       {!AI_AVAILABLE ? <p className="fine">{t('拍照和描述一餐需要 app 自己的服务器，所以网页版关掉了；搜索、条码和手动都能用。')}</p> : null}
