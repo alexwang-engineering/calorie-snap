@@ -31,7 +31,7 @@ export function readManual(get: (field: string) => string): { food: Pending } | 
   if (v.carbs !== undefined && v.sugars !== undefined && v.sugars > v.carbs) return { error: t('糖是碳水的一部分，不会比碳水多。') }
   return {
     food: {
-      name, source: 'manual', grams: v.grams,
+      name, source: 'manual', grams: v.grams, drink: get('drink') === 'on' || undefined,
       per100g: { kcal: v.kcal, protein: v.protein ?? 0, carbs: v.carbs ?? 0, fat: v.fat ?? 0, sat: v.sat, sugars: v.sugars, salt: v.salt },
     },
   }

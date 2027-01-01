@@ -615,11 +615,12 @@ function Manual({ onPick }: { onPick: (p: Pending) => void }) {
   }
   return (
     <form className="panel manual" onSubmit={submit} noValidate>
-      <p className="fine">{t('照着包装背面的“每 100 克”那一栏填。不知道的可以空着。')}</p>
+      <p className="fine field--wide">{t('照着包装背面的“每 100 克”那一栏填。不知道的可以空着。')}</p>
       <label className="field field--wide"><span>{t('名称')}</span><input name="name" /></label>
       {MANUAL_FIELDS.map(([key, label]) => (
         <label key={key} className="field"><span>{label}</span><input name={key} inputMode="decimal" /></label>
       ))}
+      <label className="check field--wide"><input type="checkbox" name="drink" /> {t('这是饮料，标签和份量按毫升算')}</label>
       {errors ? <p className="warn field--wide" role="alert">{errors}</p> : null}
       <button type="submit" className="primary field--wide">{t('下一步：看标签')}</button>
     </form>

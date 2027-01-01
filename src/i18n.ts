@@ -366,6 +366,7 @@ const EN: Record<string, string> = {
   "毫升数": "Millilitres",
   "请输入大于 0 的毫升数。": "Enter an amount above 0 ml.",
   "颜色按英国饮料标签的每 100 毫升标准判断；百分比是成年人参考摄入量的比例。": "Colours follow the UK front-of-pack per 100 ml criteria for drinks; percentages are of an adult's reference intake.",
+  "这是饮料，标签和份量按毫升算": "This is a drink: its label and portion are in ml",
 }
 
 export function t(zh: string, vars?: Record<string, string | number>): string {

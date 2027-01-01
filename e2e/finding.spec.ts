@@ -36,3 +36,16 @@ test('a drink is measured in ml and judged by the drink criteria', async ({ page
   await page.reload()
   await expect(eaten(page).getByRole('button', { name: /^Cola 330 ml/ })).toBeVisible()
 })
+
+test('a drink typed by hand is logged in ml', async ({ page }) => {
+  await start(page)
+  await nav(page, 'Add').click()
+  await page.getByRole('tab', { name: 'By hand' }).click()
+  await page.getByRole('textbox', { name: 'Name' }).fill('Squash')
+  await page.getByRole('textbox', { name: 'Grams eaten' }).fill('200')
+  await page.getByRole('textbox', { name: 'Energy kcal' }).fill('20')
+  await page.getByRole('checkbox', { name: /This is a drink/ }).check()
+  await page.getByRole('button', { name: 'Next: see the label' }).click()
+  await addIt(page)
+  await expect(eaten(page).getByRole('button', { name: /^Squash 200 ml.*, 40 kcal\./ })).toBeVisible()
+})

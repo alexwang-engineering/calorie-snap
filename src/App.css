@@ -108,6 +108,8 @@
 .video { width: 100%; border-radius: 14px; background: #000; }
 .video.is-hidden { display: none; }
 .manual { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.check { display: flex; align-items: center; gap: 10px; font-weight: 600; min-height: 40px; }
+.check input { width: 20px; height: 20px; accent-color: var(--ink); }
 .field--wide { grid-column: 1 / -1; }
 
 /* ── Food sheet ──────────────────────────────────────── */
