@@ -68,11 +68,14 @@ export default function App() {
 
   const [saveFailed, setSaveFailed] = useState(false)
   useEffect(() => { setSaveFailed(!saveEntries(entries)) }, [entries])
+  // A message with Undo stays a little longer, and waits while you point at it or focus it.
+  const [toastHeld, setToastHeld] = useState(false)
   useEffect(() => {
-    if (!toast) return
-    const id = setTimeout(() => setToast(null), 5000)
+    if (!toast) { setToastHeld(false); return }
+    if (toastHeld) return
+    const id = setTimeout(() => setToast(null), toast.undoIds || toast.restore ? 8000 : 5000)
     return () => clearTimeout(id)
-  }, [toast])
+  }, [toast, toastHeld])
 
   // The app open in a second tab or window: take over what it saved, or the next
   // change made here would write an older log over it.
@@ -324,7 +327,8 @@ export default function App() {
 
       <div className="toast-wrap" role="status" aria-live="polite">
         {toast ? (
-          <div className="toast">
+          <div className="toast" onPointerEnter={() => setToastHeld(true)} onPointerLeave={() => setToastHeld(false)}
+            onFocus={() => setToastHeld(true)} onBlur={() => setToastHeld(false)}>
             <span>{toast.text}</span>
             {toast.undoIds ? <button type="button" onClick={() => undo(toast.undoIds!)}>{t('撤销')}</button> : null}
             {toast.restore ? <button type="button" onClick={() => unremove(toast.restore!)}>{t('撤销')}</button> : null}

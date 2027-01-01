@@ -94,3 +94,15 @@ test("yesterday's breakfast can be logged again in one tap", async ({ page }) =>
   await expect(eaten(page).getByRole('button', { name: /^Banana 100 g/ })).toBeVisible()
   await expect(again).toBeHidden()
 })
+
+test('the Undo message waits while you point at it', async ({ page }) => {
+  await start(page)
+  await fillByHand(page, { name: 'Apple', grams: '100', kcal: '52' })
+  await addIt(page)
+  const toast = page.locator('.toast')
+  await toast.hover()
+  await page.waitForTimeout(8500)
+  await expect(toast).toBeVisible()
+  await page.mouse.move(5, 5)
+  await expect(toast).toBeHidden({ timeout: 9000 })
+})
