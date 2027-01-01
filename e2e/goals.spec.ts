@@ -22,3 +22,17 @@ test('setup says what is still missing and which choices are on', async ({ page 
   await expect(hint).toBeHidden()
   await expect(page.getByRole('button', { name: 'Start' })).toBeEnabled()
 })
+
+test('a goal set by hand is used and remembered', async ({ page }) => {
+  await page.goto('/')
+  await fillBody(page)
+  const own = page.getByRole('spinbutton', { name: 'Your own daily kcal (optional)' })
+  await own.fill('300')
+  await expect(page.getByRole('button', { name: 'Start' })).toBeDisabled()
+  await own.fill('1750')
+  await page.getByRole('button', { name: 'Start' }).click()
+  await expect(page.getByText(/left of your 1,750 goal/)).toBeVisible()
+  await page.reload()
+  await page.getByRole('button', { name: 'Goal', exact: true }).click()
+  await expect(own).toHaveValue('1750')
+})

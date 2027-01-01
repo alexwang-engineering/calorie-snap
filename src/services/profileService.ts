@@ -15,6 +15,8 @@ export interface UserProfile {
   weightKg:  number
   activity:  ActivityLevel
   goal:      GoalType
+  /** A daily kcal goal set by hand, for example by a dietitian; replaces the worked-out one. */
+  ownKcal?:  number
   createdAt: string
   updatedAt: string
 }
@@ -54,6 +56,9 @@ const PROTEIN_PER_KG: Record<GoalType, number> = {
 
 const FAT_KCAL_RATIO = 0.25
 
+export const OWN_KCAL = { min: 800, max: 6000 } as const
+export const isOwnKcal = (v: unknown): v is number => typeof v === 'number' && v >= OWN_KCAL.min && v <= OWN_KCAL.max
+
 // ── Goal computation (Mifflin-St Jeor) ───────────────────────
 
 export function computeGoals(profile: UserProfile): MacroGoals {
@@ -61,7 +66,7 @@ export function computeGoals(profile: UserProfile): MacroGoals {
   const bmr =
     10 * weightKg + 6.25 * heightCm - 5 * age + (sex === 'male' ? 5 : -161)
   const tdee     = bmr * ACTIVITY_FACTORS[activity]
-  const calories = Math.round((tdee * GOAL_ADJUSTMENTS[goal]) / 10) * 10
+  const calories = isOwnKcal(profile.ownKcal) ? Math.round(profile.ownKcal) : Math.round((tdee * GOAL_ADJUSTMENTS[goal]) / 10) * 10
 
   const protein  = Math.round(weightKg * PROTEIN_PER_KG[goal])
   const fat      = Math.round((calories * FAT_KCAL_RATIO) / 9)

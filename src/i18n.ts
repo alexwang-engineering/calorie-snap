@@ -374,6 +374,8 @@ const EN: Record<string, string> = {
   "离今天的目标还有多远": "Progress to today's goals",
   "和昨天的{meal}一样": "Same {meal} as yesterday",
   "填好年龄（10 到 100）、身高（100 到 250 cm）和体重（25 到 300 kg）就能算出目标。": "Enter your age (10 to 100), height (100 to 250 cm) and weight (25 to 300 kg) to see your goals.",
+  "自己定每天的千卡（可选）": "Your own daily kcal (optional)",
+  "医生或营养师给过数字就填在这里，范围 {min} 到 {max}；空着就用上面算出的目标。": "Use this if a doctor or dietitian gave you a number, from {min} to {max}. Leave it empty to use the goal worked out above.",
 }
 
 export function t(zh: string, vars?: Record<string, string | number>): string {

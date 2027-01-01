@@ -4,6 +4,8 @@ import {
   ACTIVITY_LABELS,
   GOAL_LABELS,
   computeGoals,
+  isOwnKcal,
+  OWN_KCAL,
   type ActivityLevel,
   type GoalType,
   type Sex,
@@ -52,6 +54,7 @@ export function ProfileSetup({ profile, onSave, onCancel, onSkip }: ProfileSetup
   const [weightKg, setWeightKg] = useState(profile ? String(profile.weightKg) : '')
   const [activity, setActivity] = useState<ActivityLevel>(profile?.activity ?? 'light')
   const [goal, setGoal]         = useState<GoalType>(profile?.goal ?? 'maintain')
+  const [ownKcal, setOwnKcal]   = useState(profile?.ownKcal ? String(profile.ownKcal) : '')
   const [apiBase, setApiBase]   = useState(() => localStorage.getItem('cs_api_base') ?? '')
 
   const parsed = useMemo(() => {
@@ -62,15 +65,17 @@ export function ProfileSetup({ profile, onSave, onCancel, onSkip }: ProfileSetup
       Number.isFinite(ageNum) && ageNum >= 10 && ageNum <= 100 &&
       Number.isFinite(heightNum) && heightNum >= 100 && heightNum <= 250 &&
       Number.isFinite(weightNum) && weightNum >= 25 && weightNum <= 300
-    return { ageNum, heightNum, weightNum, valid }
-  }, [age, heightCm, weightKg])
+    const own = ownKcal.trim() === '' ? undefined : Number(ownKcal)
+    const ownOk = own === undefined || isOwnKcal(own)
+    return { ageNum, heightNum, weightNum, own, ownOk, valid: valid && ownOk, bodyOk: valid }
+  }, [age, heightCm, weightKg, ownKcal])
 
   // Live goal preview so the user sees their targets before saving
   const previewGoals = useMemo(() => {
     if (!parsed.valid) return null
     return computeGoals({
       name, sex, age: parsed.ageNum, heightCm: parsed.heightNum, weightKg: parsed.weightNum,
-      activity, goal, createdAt: '', updatedAt: '',
+      activity, goal, ownKcal: parsed.own, createdAt: '', updatedAt: '',
     })
   }, [name, sex, parsed, activity, goal])
 
@@ -86,7 +91,7 @@ export function ProfileSetup({ profile, onSave, onCancel, onSkip }: ProfileSetup
       if (next !== previous) {
         onSave({
           name: name.trim(), sex, age: parsed.ageNum, heightCm: parsed.heightNum,
-          weightKg: parsed.weightNum, activity, goal,
+          weightKg: parsed.weightNum, activity, goal, ownKcal: parsed.own,
         })
         window.location.reload()
         return
@@ -100,6 +105,7 @@ export function ProfileSetup({ profile, onSave, onCancel, onSkip }: ProfileSetup
       weightKg: parsed.weightNum,
       activity,
       goal,
+      ownKcal: parsed.own,
     })
   }
 
@@ -203,6 +209,15 @@ export function ProfileSetup({ profile, onSave, onCancel, onSkip }: ProfileSetup
           </div>
         </div>
 
+        <label className="profile-field">
+          {t('自己定每天的千卡（可选）')}
+          <input
+            type="number" inputMode="numeric" min={OWN_KCAL.min} max={OWN_KCAL.max} aria-invalid={!parsed.ownOk}
+            value={ownKcal} onChange={e => setOwnKcal(e.target.value)}
+          />
+        </label>
+        <p className="profile-hint">{t('医生或营养师给过数字就填在这里，范围 {min} 到 {max}；空着就用上面算出的目标。', { ...OWN_KCAL })}</p>
+
         {isNativePlatform && (
           <label className="profile-field">
             {t('AI 服务器地址（Mac 的局域网 IP）')}
@@ -229,7 +244,7 @@ export function ProfileSetup({ profile, onSave, onCancel, onSkip }: ProfileSetup
           </div>
         )}
 
-        {parsed.valid ? null : <p className="profile-hint">{t('填好年龄（10 到 100）、身高（100 到 250 cm）和体重（25 到 300 kg）就能算出目标。')}</p>}
+        {parsed.bodyOk ? null : <p className="profile-hint">{t('填好年龄（10 到 100）、身高（100 到 250 cm）和体重（25 到 300 kg）就能算出目标。')}</p>}
 
         <div className="profile-modal-actions">
           {!isFirstRun && onCancel && (
