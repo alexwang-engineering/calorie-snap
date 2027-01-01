@@ -564,7 +564,12 @@ function Barcode({ onPick, entries }: { onPick: (p: Pending) => void; entries: L
   const video = useRef<HTMLVideoElement | null>(null)
   const stream = useRef<MediaStream | null>(null)
   const [camera, setCamera] = useState(false)
-  useEffect(() => () => stream.current?.getTracks().forEach(tr => tr.stop()), [])
+  const stopCamera = () => { stream.current?.getTracks().forEach(tr => tr.stop()); stream.current = null; setCamera(false) }
+  const gone = useRef(false)
+  useEffect(() => {
+    gone.current = false
+    return () => { gone.current = true; stream.current?.getTracks().forEach(tr => tr.stop()); stream.current = null }
+  }, [])
 
   const find = async (value = cleanBarcode(code)) => {
     if (!value) { setMsg(t('请输入或扫描一个条码')); return }
@@ -594,14 +599,17 @@ function Barcode({ onPick, entries }: { onPick: (p: Pending) => void; entries: L
       setMsg('')
     } catch { setMsg(t('扫码组件没能加载，可以直接输入条码数字。')); return }
     try {
-      stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+      const opened = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+      // You may have left this screen while the browser was asking for permission.
+      if (gone.current) { opened.getTracks().forEach(tr => tr.stop()); return }
+      stream.current = opened
       if (video.current) { video.current.srcObject = stream.current; await video.current.play() }
       setCamera(true)
       const tick = async () => {
         if (!video.current || !stream.current) return
         const codes = await detector.detect(video.current).catch(() => [])
         if (codes[0]?.rawValue) {
-          stream.current.getTracks().forEach(tr => tr.stop()); stream.current = null; setCamera(false)
+          stopCamera()
           setCode(codes[0].rawValue); void find(codes[0].rawValue)
         } else requestAnimationFrame(() => void tick())
       }
@@ -614,7 +622,7 @@ function Barcode({ onPick, entries }: { onPick: (p: Pending) => void; entries: L
         <label className="field"><span>{t('条码数字')}</span><input inputMode="numeric" value={code} onChange={e => setCode(e.target.value)} placeholder="5000157024671" /></label>
         <button type="submit" className="primary primary--small">{t('查找')}</button>
       </form>
-      <button type="button" className="chip" onClick={() => void startCamera()}>{t('用相机扫码')}</button>
+      <button type="button" className="chip" onClick={() => (camera ? stopCamera() : void startCamera())}>{camera ? t('关闭相机') : t('用相机扫码')}</button>
       <video ref={video} className={camera ? 'video' : 'video is-hidden'} muted playsInline />
       {msg ? <p className="fine" role="status">{msg}</p> : null}
     </div>
