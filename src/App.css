@@ -409,6 +409,7 @@
 
 .profile-option--active strong { color: var(--green); }
 
+.profile-units { align-self: stretch; }
 .profile-hint { margin: 0; font-size: 13px; color: var(--muted); }
 
 .profile-preview {

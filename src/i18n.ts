@@ -400,6 +400,13 @@ const EN: Record<string, string> = {
   "没能分享，再试一次": "That could not be shared. Try again.",
   "不对的去掉勾，只加上勾着的。": "Untick anything that is wrong. Only ticked foods are added.",
   "加上勾着的 {n} 样": "Add the {n} ticked",
+  "厘米和公斤": "cm and kg",
+  "英尺和英石": "ft and st",
+  "身高：英尺": "Height: feet",
+  "身高：英寸": "Height: inches",
+  "体重：英石": "Weight: stone",
+  "体重：磅": "Weight: pounds",
+  "填好年龄（10 到 100）、身高和体重就能算出目标。": "Enter your age (10 to 100), height and weight to see your goals.",
 }
 
 export function t(zh: string, vars?: Record<string, string | number>): string {
