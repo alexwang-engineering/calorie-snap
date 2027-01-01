@@ -49,3 +49,15 @@ test('a drink typed by hand is logged in ml', async ({ page }) => {
   await addIt(page)
   await expect(eaten(page).getByRole('button', { name: /^Squash 200 ml.*, 40 kcal\./ })).toBeVisible()
 })
+
+test('a failed search can be tried again with one tap', async ({ page }) => {
+  await start(page)
+  await nav(page, 'Add').click()
+  await page.getByRole('searchbox').fill('cola')
+  await page.getByRole('searchbox').press('Enter')
+  await expect(page.getByRole('alert')).toContainText('Neither food database')
+  await stubOff(page, [food('Cola')])
+  await page.getByRole('button', { name: 'Search again' }).click()
+  await expect(page.getByRole('button', { name: /^Cola/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Search again' })).toBeHidden()
+})

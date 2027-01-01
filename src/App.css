@@ -16,6 +16,7 @@
 
 /* ── Controls ────────────────────────────────────────── */
 .chip { border: 2px solid var(--ink); background: var(--paper); border-radius: 99px; padding: 5px 12px; font-size: 14px; font-weight: 700; cursor: pointer; min-height: 34px; }
+.chip.start { align-self: flex-start; }
 .chip.is-on { background: var(--ink); color: var(--on-ink); }
 .chip:disabled { border-color: var(--line); color: var(--disabled); cursor: not-allowed; }
 .week-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; margin-bottom: 12px; }

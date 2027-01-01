@@ -15,6 +15,8 @@ export interface FoodItem {
 }
 
 type Fetch = typeof fetch
+/** A database that says nothing for this long counts as not answering. */
+const TIMEOUT_MS = 12_000
 const USDA_API_KEY = 'DEMO_KEY'
 
 const num = (v: unknown): number | undefined => {
@@ -130,6 +132,7 @@ export async function searchFoods(query: string, fetchFn: Fetch = fetch): Promis
   const off = fetchFn(
     `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&json=1&page_size=8` +
       '&fields=code,product_name,brands,nutriments,serving_size,serving_quantity,serving_quantity_unit,product_quantity_unit,image_front_small_url',
+      { signal: AbortSignal.timeout(TIMEOUT_MS) },
   ).then(async r => {
     if (!r.ok) throw new Error(String(r.status))
     const data = (await r.json()) as { products?: Array<Record<string, unknown>> }
@@ -137,6 +140,7 @@ export async function searchFoods(query: string, fetchFn: Fetch = fetch): Promis
   })
   const usda = fetchFn(
     `https://api.nal.usda.gov/fdc/v1/foods/search?query=${encodeURIComponent(q)}&pageSize=6&dataType=Survey%20(FNDDS),SR%20Legacy,Branded&api_key=${USDA_API_KEY}`,
+    { signal: AbortSignal.timeout(TIMEOUT_MS) },
   ).then(async r => {
     if (!r.ok) throw new Error(String(r.status))
     const data = (await r.json()) as { foods?: UsdaFood[] }
@@ -165,6 +169,7 @@ export async function lookupBarcode(code: string, fetchFn: Fetch = fetch): Promi
   const response = await fetchFn(
     `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json` +
       '?fields=code,product_name,brands,nutriments,serving_size,serving_quantity,serving_quantity_unit,product_quantity_unit,image_front_small_url',
+      { signal: AbortSignal.timeout(TIMEOUT_MS) },
   )
   if (!response.ok && response.status !== 404) throw new Error(String(response.status))
   const data = (await response.json()) as { product?: Record<string, unknown> }
