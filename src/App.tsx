@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import './App.css'
 import { DATE_LOCALE, LANG, switchLang, t } from './i18n'
-import { createLogEntry, loadEntries, saveEntries, updateLogEntry, damagedLog } from './services/logService'
+import { createLogEntry, loadEntries, saveEntries, updateLogEntry, damagedLog, ENTRIES_KEY } from './services/logService'
 import { backupFileName, buildBackup, entriesToCsv, mergeEntries, parseBackup } from './services/backup'
-import { computeGoals, loadProfile, saveProfile, type UserProfile } from './services/profileService'
+import { PROFILE_KEY, computeGoals, loadProfile, saveProfile, type UserProfile } from './services/profileService'
 import { lookupBarcode, makeCachedSearch, type FoodItem } from './services/foodData'
 import { createDetector, type Detector } from './services/barcodeScanner'
 import { matchPastFoods } from './services/pastFoods'
@@ -64,6 +64,18 @@ export default function App() {
     const id = setTimeout(() => setToast(null), 5000)
     return () => clearTimeout(id)
   }, [toast])
+
+  // The app open in a second tab or window: take over what it saved, or the next
+  // change made here would write an older log over it.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.newValue === null) return
+      if (e.key === ENTRIES_KEY) setEntries(loadEntries())
+      if (e.key === PROFILE_KEY) setProfile(loadProfile())
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
 
   // "Today" moves on at midnight even if the app is left open (a PWA on a phone
   // often is), and is re-checked whenever the app comes back to the front.

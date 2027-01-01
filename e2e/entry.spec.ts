@@ -72,3 +72,18 @@ test('a change the browser cannot store is announced, with a backup to hand', as
   const [file] = await Promise.all([page.waitForEvent('download'), warning.getByRole('button', { name: 'Download backup' }).click()])
   expect(file.suggestedFilename()).toMatch(/^calorie-snap-.*\.json$/)
 })
+
+test('two open tabs do not overwrite each other', async ({ page, context }) => {
+  await start(page)
+  const other = await context.newPage()
+  await other.route(/openfoodfacts\.org|nal\.usda\.gov/, (route) => route.abort())
+  await other.goto('/')
+  await fillByHand(other, { name: 'Apple', grams: '100', kcal: '52' })
+  await addIt(other)
+  await expect(eaten(page).getByRole('button', { name: /^Apple/ })).toBeVisible()
+  await fillByHand(page, { name: 'Pear', grams: '100', kcal: '57' })
+  await addIt(page)
+  await page.reload()
+  await expect(eaten(page).getByRole('button', { name: /^Apple/ })).toBeVisible()
+  await expect(eaten(page).getByRole('button', { name: /^Pear/ })).toBeVisible()
+})

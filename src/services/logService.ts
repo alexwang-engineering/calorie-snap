@@ -1,6 +1,6 @@
 import type { EntrySource, LogEntry, MealType } from '../types'
 
-const ENTRIES_KEY   = 'calorie-snap-entries'
+export const ENTRIES_KEY =  'calorie-snap-entries'
 const FAVORITES_KEY = 'calorie-snap-favorites'
 const DAMAGED_KEY   = 'calorie-snap-entries-damaged'
 

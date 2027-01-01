@@ -72,7 +72,7 @@ export function computeGoals(profile: UserProfile): MacroGoals {
 
 // ── Persistence ──────────────────────────────────────────────
 
-const PROFILE_KEY = 'calorie-snap-profile'
+export const PROFILE_KEY = 'calorie-snap-profile'
 
 export function isValidProfile(raw: unknown): raw is UserProfile {
   if (raw === null || typeof raw !== 'object') return false
