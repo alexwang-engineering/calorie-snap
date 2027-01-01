@@ -81,9 +81,15 @@ interface UsdaFood {
 }
 
 /** USDA search results give nutrients per 100 g; sodium is in mg. */
-export function usdaToFood(food: UsdaFood): FoodItem {
+export function usdaToFood(food: UsdaFood): FoodItem | null {
   const get = (...names: string[]) => food.foodNutrients.find(x => names.includes(x.nutrientName))?.value
-  const energy = food.foodNutrients.find(x => x.nutrientName === 'Energy' && (x.unitName ?? 'KCAL').toUpperCase() === 'KCAL')?.value ?? 0
+  // Some foods carry energy only in kJ, or only as an "Atwater" calculation.
+  const energies = food.foodNutrients.filter(x => x.nutrientName.startsWith('Energy'))
+  const inKj = (x: { unitName?: string }) => x.unitName?.toUpperCase() === 'KJ'
+  const kcal = energies.find(x => !inKj(x))?.value
+  const kj = energies.find(inKj)?.value
+  const energy = kcal ?? (kj === undefined ? undefined : kj / 4.184)
+  if (energy === undefined) return null
   const sodiumMg = get('Sodium, Na')
   // Branded foods use either "g"/"ml" or the codes "GRM"/"MLT".
   const unit = food.servingSizeUnit?.toLowerCase()
@@ -129,7 +135,7 @@ export async function searchFoods(query: string, fetchFn: Fetch = fetch): Promis
   ).then(async r => {
     if (!r.ok) throw new Error(String(r.status))
     const data = (await r.json()) as { foods?: UsdaFood[] }
-    return (data.foods ?? []).map(usdaToFood)
+    return (data.foods ?? []).map(usdaToFood).filter((x): x is FoodItem => x !== null)
   })
   const [a, b] = await Promise.allSettled([off, usda])
   const failed: SearchResult['failed'] = []

@@ -96,6 +96,14 @@ describe('drinks', () => {
     expect(product({ product_quantity_unit: 'ml' })).toMatchObject({ drink: true, portionGrams: 250 })
     expect(product({ serving_size: '30 g', product_quantity_unit: 'ml' })).toMatchObject({ drink: undefined, portionGrams: 30 })
     expect(product({ serving_size: '1 slice (40 g)' }).drink).toBeUndefined()
-    expect(usdaToFood({ description: 'Cola', servingSize: 355, servingSizeUnit: 'MLT', foodNutrients: [] })).toMatchObject({ drink: true, portionGrams: 355 })
+    expect(usdaToFood({ description: 'Cola', servingSize: 355, servingSizeUnit: 'MLT', foodNutrients: [{ nutrientName: 'Energy', value: 42 }] })).toMatchObject({ drink: true, portionGrams: 355 })
   })
+})
+
+it('USDA energy is read from kJ when that is all there is, and a food with none is left out', () => {
+  const food = (...foodNutrients: Array<{ nutrientName: string; value: number; unitName?: string }>) => usdaToFood({ description: 'Oats', foodNutrients })
+  expect(food({ nutrientName: 'Energy', value: 1590, unitName: 'kJ' })?.per100g.kcal).toBeCloseTo(380, 0)
+  expect(food({ nutrientName: 'Energy', value: 1590, unitName: 'kJ' }, { nutrientName: 'Energy', value: 379, unitName: 'KCAL' })?.per100g.kcal).toBe(379)
+  expect(food({ nutrientName: 'Energy (Atwater General Factors)', value: 382, unitName: 'KCAL' })?.per100g.kcal).toBe(382)
+  expect(food({ nutrientName: 'Protein', value: 13 })).toBeNull()
 })
