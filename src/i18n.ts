@@ -383,6 +383,10 @@ const EN: Record<string, string> = {
   "备份提醒": "Backup reminder",
   "你的 {n} 条记录只在这个浏览器里，已经一个月没有备份了。": "Your {n} entries exist only in this browser, and there has been no backup for a month.",
   "过两周再说": "Remind me in two weeks",
+  "在记录里找": "Find in your log",
+  "食物或品牌": "Food or brand",
+  "没有记过这个。": "Not in your log.",
+  "，下面是最近的 {n} 次": ", showing the latest {n}",
 }
 
 export function t(zh: string, vars?: Record<string, string | number>): string {

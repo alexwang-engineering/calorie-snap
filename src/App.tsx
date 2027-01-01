@@ -8,7 +8,7 @@ import { lookupBarcode, makeCachedSearch, type FoodItem } from './services/foodD
 import { barcodeProblem, cleanBarcode } from './domain/barcode'
 import { preparePhoto } from './services/photo'
 import { createDetector, type Detector } from './services/barcodeScanner'
-import { matchPastFoods, pastFoodByCode } from './services/pastFoods'
+import { findEntries, matchPastFoods, pastFoodByCode } from './services/pastFoods'
 import { REFERENCE_INTAKE, totals, type Nutrients } from './domain/nutrition'
 import { DEFAULT_GOALS, type LogEntry, type MacroGoals, type MealType } from './types'
 import { ProfileSetup } from './components/ProfileSetup'
@@ -322,6 +322,7 @@ export default function App() {
             <Week entries={entries} goal={goal} today={today} onEdit={e => setEditing({ entry: e, meal: e.meal })} onRemove={remove} onRepeat={(list, m) => { repeatMeal(list, m); setTab('today') }} />
             <Month kcalByDay={kcalByDay} totalsByDay={totalsByDay} goal={goal} today={today} earliest={earliest}
               renderDay={key => <MealList entries={entries.filter(e => entryDay(e) === key)} onEdit={e => setEditing({ entry: e, meal: e.meal })} onRemove={remove} level={4} />} />
+            <FindInLog entries={entries} onEdit={e => setEditing({ entry: e, meal: e.meal })} />
             <YourData entries={entries} profile={profile} onRestore={restore} />
           </>
         )}
@@ -781,6 +782,36 @@ function Describe({ onAddAll }: { onAddAll: (foods: Pending[]) => void }) {
         </>
       ) : null}
     </div>
+  )
+}
+
+// ── Find something in the whole log ───────────────────────────────
+
+const FOUND_LIMIT = 30
+
+function FindInLog({ entries, onEdit }: { entries: LogEntry[]; onEdit: (e: LogEntry) => void }) {
+  const [q, setQ] = useState('')
+  const found = useMemo(() => findEntries(entries, q), [entries, q])
+  if (!entries.length) return null
+  return (
+    <section aria-labelledby="find-title">
+      <h2 id="find-title">{t('在记录里找')}</h2>
+      <label className="field">
+        <span className="sr-only">{t('食物或品牌')}</span>
+        <input type="search" value={q} placeholder={t('食物或品牌')} onChange={e => setQ(e.target.value)} />
+      </label>
+      {q.trim() ? <p className="fine" role="status">{found.length === 0 ? t('没有记过这个。') : found.length === 1 ? t('记过 1 次') : t('记过 {n} 次', { n: found.length })}{found.length > FOUND_LIMIT ? t('，下面是最近的 {n} 次', { n: FOUND_LIMIT }) : ''}</p> : null}
+      <ul className="results">
+        {found.slice(0, FOUND_LIMIT).map(e => (
+          <li key={e.id}>
+            <button type="button" onClick={() => onEdit(e)}>
+              <span><b>{e.name}</b><small>{[new Date(e.createdAt).toLocaleDateString(DATE_LOCALE, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }), mealName(e.meal), e.grams ? portionText(e) : e.amount].filter(Boolean).join(', ')}</small></span>
+              <span className="kcal">{e.calories} kcal</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
