@@ -1,0 +1,49 @@
+import { expect, test, type Page } from '@playwright/test'
+
+test.beforeEach(async ({ page }) => {
+  await page.route(/openfoodfacts\.org|nal\.usda\.gov/, (route) => route.abort())
+})
+
+const nav = (page: Page, name: 'Today' | 'Add' | 'Week') =>
+  page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name })
+
+async function start(page: Page) {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Skip for now' }).click()
+}
+
+async function fillByHand(page: Page, food: { name: string; grams: string; kcal: string }) {
+  await nav(page, 'Add').click()
+  await page.getByRole('tab', { name: 'By hand' }).click()
+  await page.getByRole('textbox', { name: 'Name' }).fill(food.name)
+  await page.getByRole('textbox', { name: 'Grams eaten' }).fill(food.grams)
+  await page.getByRole('textbox', { name: 'Energy kcal' }).fill(food.kcal)
+  await page.getByRole('button', { name: 'Next: see the label' }).click()
+}
+
+const eaten = (page: Page) => page.getByRole('region', { name: 'Eaten today' })
+const addIt = (page: Page) => page.getByRole('dialog').getByRole('button', { name: /^Add to / }).click()
+
+test("Android's Back closes the food sheet instead of leaving the app", async ({ page }) => {
+  await page.addInitScript(() => {
+    const page = globalThis as any
+    page.watchers = []
+    page.CloseWatcher = class {
+      onclose: (() => void) | null = null
+      constructor() { page.watchers.push(this) }
+      destroy() { page.watchers = page.watchers.filter((w: unknown) => w !== this) }
+    }
+  })
+  const watchers = () => page.evaluate(() => (globalThis as any).watchers.length)
+  await start(page)
+  expect(await watchers()).toBe(0)
+  await fillByHand(page, { name: 'Apple', grams: '100', kcal: '52' })
+  await expect(page.getByRole('dialog')).toBeVisible()
+  expect(await watchers()).toBe(1)
+  await page.evaluate(() => (globalThis as any).watchers[0].onclose())
+  await expect(page.getByRole('dialog')).toBeHidden()
+  expect(await watchers()).toBe(0)
+  await fillByHand(page, { name: 'Apple', grams: '100', kcal: '52' })
+  await addIt(page)
+  await expect(eaten(page).getByRole('button', { name: /^Apple/ })).toBeVisible()
+})

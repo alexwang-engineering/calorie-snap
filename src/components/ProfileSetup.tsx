@@ -12,7 +12,7 @@ import {
   type UserProfile,
 } from '../services/profileService'
 import { t } from '../i18n'
-import { useDialogFocus } from '../ui/dialogFocus'
+import { useBackCloses, useDialogFocus } from '../ui/dialogFocus'
 
 type ProfileSetupProps = {
   // null = first run (onboarding, not dismissible); existing profile = editing
@@ -38,6 +38,7 @@ export function ProfileSetup({ profile, onSave, onCancel, onSkip }: ProfileSetup
   const isFirstRun = profile === null
   const dialog = useRef<HTMLDivElement>(null)
   useDialogFocus(dialog)
+  useBackCloses(isFirstRun ? undefined : onCancel)
   const cancel = useRef(onCancel)
   useEffect(() => { cancel.current = isFirstRun ? undefined : onCancel }, [isFirstRun, onCancel])
   useEffect(() => {

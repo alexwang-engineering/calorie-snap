@@ -5,7 +5,7 @@ import { parseAmount } from '../domain/number'
 import type { EntrySource, MealType } from '../types'
 import { MEALS, timesAmount, type Pending } from './meals'
 import { MealPicker } from './MealPicker'
-import { useDialogFocus } from './dialogFocus'
+import { useBackCloses, useDialogFocus } from './dialogFocus'
 import { FoodLabel } from './Label'
 
 const SOURCE: Record<EntrySource, string> = {
@@ -37,6 +37,7 @@ export function FoodSheet({ pending, meal, onMeal, day, today, onSave, onClose, 
   const close = useRef<HTMLButtonElement>(null)
   const dialog = useRef<HTMLDivElement>(null)
   useDialogFocus(dialog)
+  useBackCloses(onClose)
   useEffect(() => close.current?.focus(), [])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
