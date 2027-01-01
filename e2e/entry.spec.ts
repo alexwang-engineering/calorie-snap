@@ -103,3 +103,18 @@ test('a forgotten meal can be logged for an earlier day', async ({ page }) => {
   await nav(page, 'Week').click()
   await expect(page.getByRole('group', { name: /calories each day/i }).getByRole('button', { name: /1 December, 450 kcal/ })).toBeVisible()
 })
+
+test('an entry logged on the wrong day can be moved', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-02T09:00:00'))
+  await start(page)
+  await fillByHand(page, { name: 'Curry', grams: '300', kcal: '150' })
+  await addIt(page)
+  await eaten(page).getByRole('button', { name: /^Curry/ }).click()
+  await expect(page.getByRole('dialog').getByLabel('Date')).toHaveValue('2026-12-02')
+  await page.getByRole('dialog').getByLabel('Date').fill('2026-11-30')
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect(eaten(page).getByText('Nothing logged yet.')).toBeVisible()
+  await page.reload()
+  await nav(page, 'Week').click()
+  await expect(page.getByRole('group', { name: /calories each day/i }).getByRole('button', { name: /30 November, 450 kcal/ })).toBeVisible()
+})

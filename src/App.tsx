@@ -171,15 +171,22 @@ export default function App() {
     }, e.grams, meal)
   }
 
-  const saveEdit = (entry: LogEntry, portion: Nutrients, grams: number | undefined, mealType: MealType) => {
+  const saveEdit = (entry: LogEntry, portion: Nutrients, grams: number | undefined, mealType: MealType, day: string) => {
     const patch: Partial<LogEntry> = { meal: mealType }
+    if (day !== entryDay(entry)) {
+      // Same time of day, on the day chosen.
+      const at = new Date(entry.createdAt)
+      const [y, m, d] = day.split('-').map(Number)
+      at.setFullYear(y, m - 1, d)
+      Object.assign(patch, { createdAt: at.toISOString(), date: day })
+    }
     if (entry.per100g && grams !== undefined) {
       Object.assign(patch, {
         calories: Math.round(portion.kcal), protein: round1(portion.protein), carbs: round1(portion.carbs), fat: round1(portion.fat),
         sat: opt(portion.sat), sugars: opt(portion.sugars), salt: opt(portion.salt, 2), grams, amount: `${grams} g`,
       })
     }
-    setEntries(list => list.map(e => e.id === entry.id ? updateLogEntry(e, patch) : e))
+    setEntries(list => inTimeOrder(list.map(e => e.id === entry.id ? updateLogEntry(e, patch) : e)))
     setToast({ text: t('已更新：{name}', { name: entry.name }) })
   }
 
@@ -296,7 +303,7 @@ export default function App() {
           }}
           meal={editing.meal} onMeal={m => setEditing({ ...editing, meal: m })} onClose={() => setEditing(null)}
           saveLabel={t('保存修改')} day={entryDay(editing.entry)} today={today}
-          onSave={(portion, grams) => { saveEdit(editing.entry, portion, grams, editing.meal); setEditing(null) }} />
+          onSave={(portion, grams, day) => { saveEdit(editing.entry, portion, grams, editing.meal, day); setEditing(null) }} />
       ) : null}
 
       <div className="toast-wrap" role="status" aria-live="polite">

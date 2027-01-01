@@ -194,7 +194,7 @@ export function createLogEntry(
  */
 export function updateLogEntry(
   existing: LogEntry,
-  patch: Partial<Omit<LogEntry, 'id' | 'createdAt'>>
+  patch: Partial<Omit<LogEntry, 'id'>>
 ): LogEntry {
   return {
     ...existing,
