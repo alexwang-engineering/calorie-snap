@@ -7,7 +7,7 @@ import { PROFILE_KEY, computeGoals, loadProfile, saveProfile, type UserProfile }
 import { lookupBarcode, makeCachedSearch, type FoodItem } from './services/foodData'
 import { barcodeProblem, cleanBarcode } from './domain/barcode'
 import { createDetector, type Detector } from './services/barcodeScanner'
-import { matchPastFoods } from './services/pastFoods'
+import { matchPastFoods, pastFoodByCode } from './services/pastFoods'
 import { REFERENCE_INTAKE, totals, type Nutrients } from './domain/nutrition'
 import { DEFAULT_GOALS, type LogEntry, type MealType } from './types'
 import { ProfileSetup } from './components/ProfileSetup'
@@ -270,7 +270,7 @@ export default function App() {
       <main className="main" id="main">
         {tab === 'today' ? (
           <Today goal={goal} day={day} entries={todayEntries} usual={usual} meal={meal} onMeal={setMeal} onUsual={logUsual}
-            onOpenUsual={e => setPending({ name: e.name, brand: e.brand, source: e.source, per100g: e.per100g, grams: e.grams, code: e.code, drink: e.drink })}
+            onOpenUsual={e => setPending(entryToPending(e))}
             onRemove={remove} onAdd={() => setTab('add')} hasProfile={profile !== null}
             onEdit={e => setEditing({ entry: e, meal: e.meal })} />
         ) : tab === 'add' ? (
@@ -466,9 +466,13 @@ function Add({ onPick, onAddAll, entries }: { onPick: (p: Pending) => void; onAd
         ))}
       </div>
       {!AI_AVAILABLE ? <p className="fine">{t('拍照和描述一餐需要 app 自己的服务器，所以网页版关掉了；搜索、条码和手动都能用。')}</p> : null}
-      {method === 'search' ? <Search onPick={onPick} entries={entries} /> : method === 'barcode' ? <Barcode onPick={onPick} /> : method === 'manual' ? <Manual onPick={onPick} /> : method === 'photo' ? <Photo onPick={onPick} /> : <Describe onAddAll={onAddAll} />}
+      {method === 'search' ? <Search onPick={onPick} entries={entries} /> : method === 'barcode' ? <Barcode onPick={onPick} entries={entries} /> : method === 'manual' ? <Manual onPick={onPick} /> : method === 'photo' ? <Photo onPick={onPick} /> : <Describe onAddAll={onAddAll} />}
     </section>
   )
+}
+
+function entryToPending(e: LogEntry): Pending {
+  return { name: e.name, brand: e.brand, source: e.source, per100g: e.per100g, grams: e.grams, code: e.code, drink: e.drink }
 }
 
 function itemToPending(item: FoodItem): Pending {
@@ -525,7 +529,7 @@ function Search({ onPick, entries }: { onPick: (p: Pending) => void; entries: Lo
           <ul className="results">
             {past.map(({ entry: e, count }) => (
               <li key={e.id}>
-                <button type="button" onClick={() => onPick({ name: e.name, brand: e.brand, source: e.source, per100g: e.per100g, grams: e.grams, code: e.code, drink: e.drink })}>
+                <button type="button" onClick={() => onPick(entryToPending(e))}>
                   <span><b>{e.name}</b><small>{[e.brand, t('上次 {portion}', { portion: portionText(e) }), count === 1 ? t('记过 1 次') : t('记过 {n} 次', { n: count })].filter(Boolean).join(', ')}</small></span>
                   <LevelDots per100g={e.per100g!} drink={e.drink} />
                 </button>
@@ -554,7 +558,7 @@ function Search({ onPick, entries }: { onPick: (p: Pending) => void; entries: Lo
   )
 }
 
-function Barcode({ onPick }: { onPick: (p: Pending) => void }) {
+function Barcode({ onPick, entries }: { onPick: (p: Pending) => void; entries: LogEntry[] }) {
   const [code, setCode] = useState('')
   const [msg, setMsg] = useState('')
   const video = useRef<HTMLVideoElement | null>(null)
@@ -569,6 +573,8 @@ function Barcode({ onPick }: { onPick: (p: Pending) => void }) {
       setMsg(problem === 'length' ? t('条码是 8 位或 12 到 14 位数字，再数一下。') : t('这个条码里有一位不对，对照包装再看一下。'))
       return
     }
+    const past = pastFoodByCode(entries, value)
+    if (past) { setMsg(''); onPick(entryToPending(past)); return }
     setMsg(t('正在查询 {code} …', { code: value }))
     try {
       const item = await lookupBarcode(value)

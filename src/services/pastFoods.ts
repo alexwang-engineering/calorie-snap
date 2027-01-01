@@ -1,9 +1,16 @@
+import { sameBarcode } from '../domain/barcode'
 import type { LogEntry } from '../types'
 
 export interface PastFood {
   /** The most recent time this food was logged (its portion is offered again). */
   entry: LogEntry
   count: number
+}
+
+/** The last time a pack with this barcode was logged: known at once, and offline. */
+export function pastFoodByCode(entries: LogEntry[], code: string): LogEntry | undefined {
+  return entries.filter(e => e.code && e.per100g && e.grams && sameBarcode(e.code, code))
+    .reduce<LogEntry | undefined>((last, e) => (last && last.createdAt > e.createdAt ? last : e), undefined)
 }
 
 const norm = (s: string) => s.toLowerCase().normalize('NFKC')

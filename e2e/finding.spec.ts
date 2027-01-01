@@ -75,3 +75,20 @@ test('a mistyped barcode is caught before it is looked up', async ({ page }) => 
   await page.getByRole('button', { name: 'Look up' }).click()
   await expect(page.getByRole('dialog', { name: 'Beans' })).toBeVisible()
 })
+
+test('a pack logged before is found by its barcode without the network', async ({ page }) => {
+  await stubOff(page, [food('Beans', { serving_quantity: 200 })])
+  await start(page)
+  const lookUp = async () => {
+    await nav(page, 'Add').click()
+    await page.getByRole('tab', { name: 'Barcode' }).click()
+    await page.getByRole('textbox', { name: 'Barcode number' }).fill('5000157024671')
+    await page.getByRole('button', { name: 'Look up' }).click()
+  }
+  await lookUp()
+  await page.getByRole('dialog').getByRole('textbox', { name: 'Grams' }).fill('135')
+  await addIt(page)
+  await page.route(/openfoodfacts\.org/, (route) => route.abort())
+  await lookUp()
+  await expect(page.getByRole('dialog', { name: 'Beans' }).getByRole('textbox', { name: 'Grams' })).toHaveValue('135')
+})
