@@ -2,6 +2,7 @@ import express from 'express'
 import { readFileSync } from 'fs'
 import { resolve, dirname } from 'path'
 import { fileURLToPath } from 'url'
+import { originAllowed } from './guard.mjs'
 import { extractJson, parseMeal, PROMPT_V1_BASELINE } from './mealParser.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -26,7 +27,6 @@ for (const envPath of envCandidates) {
 }
 
 const app = express()
-app.use(express.json({ limit: '10mb' }))
 
 // LAN mode (npm run proxy:lan): serve the built app + APIs to phones on the
 // same network. Default stays loopback-only.
@@ -35,10 +35,15 @@ if (LAN_MODE) {
   app.use(express.static(resolve(__dirname, '..', 'dist')))
 }
 
-// The packaged Electron app calls from a file:// origin; the server is bound
-// to 127.0.0.1, so this only exposes it to local processes.
-app.use((req, res, next) => {
-  res.setHeader('Access-Control-Allow-Origin', '*')
+const packaged = Boolean(process.env.CALORIE_SNAP_ENV_DIR)
+app.use('/api', (req, res, next) => {
+  const { origin, host } = req.headers
+  if (!originAllowed(origin, host, { packaged })) {
+    res.status(403).json({ error: 'This page may not use the Calorie Snap server.' })
+    return
+  }
+  if (origin) res.setHeader('Access-Control-Allow-Origin', origin)
+  res.setHeader('Vary', 'Origin')
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
   if (req.method === 'OPTIONS') {
     res.sendStatus(204)
@@ -46,6 +51,7 @@ app.use((req, res, next) => {
   }
   next()
 })
+app.use(express.json({ limit: '10mb' })) // after the check above, so a refused page cannot make it read 10 MB
 
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY
 if (!ANTHROPIC_API_KEY) {
