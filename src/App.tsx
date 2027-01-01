@@ -589,7 +589,9 @@ function Search({ onPick, entries }: { onPick: (p: Pending) => void; entries: Lo
     const id = ++latest.current
     if (!query.trim()) { setState({ loading: false, items: [], failed: [], done: false }); return }
     setState(s => ({ ...s, loading: true }))
-    const result = await searchFoodsCached(query)
+    const result = await searchFoodsCached(query, items => {
+      if (id === latest.current) setState({ loading: true, items, failed: [], done: false })
+    })
     if (id !== latest.current) return
     setState({ loading: false, items: result.items, failed: result.failed, done: true })
   }, [])
