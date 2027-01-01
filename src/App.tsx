@@ -13,7 +13,7 @@ import { REFERENCE_INTAKE, totals, type Nutrients } from './domain/nutrition'
 import { DEFAULT_GOALS, type LogEntry, type MacroGoals, type MealType } from './types'
 import { ProfileSetup } from './components/ProfileSetup'
 import { FoodLabel, LevelDots } from './ui/Label'
-import { FoodSheet } from './ui/FoodSheet'
+import { FoodSheet, type SavedFood } from './ui/FoodSheet'
 import { MANUAL_FIELDS, readManual } from './ui/manualEntry'
 import { radioKeyTarget } from './ui/dialogFocus'
 import { MealPicker } from './ui/MealPicker'
@@ -201,8 +201,8 @@ export default function App() {
     }, e.grams, meal)
   }
 
-  const saveEdit = (entry: LogEntry, portion: Nutrients, grams: number | undefined, mealType: MealType, day: string, amount = entry.amount) => {
-    const patch: Partial<LogEntry> = { meal: mealType }
+  const saveEdit = (entry: LogEntry, { portion, grams, day, amount = entry.amount, name }: SavedFood, mealType: MealType) => {
+    const patch: Partial<LogEntry> = { meal: mealType, name }
     if (day !== entryDay(entry)) {
       // Same time of day, on the day chosen.
       const at = new Date(entry.createdAt)
@@ -218,7 +218,7 @@ export default function App() {
       })
     }
     setEntries(list => inTimeOrder(list.map(e => e.id === entry.id ? updateLogEntry(e, patch) : e)))
-    setToast({ text: t('已更新：{name}', { name: entry.name }) })
+    setToast({ text: t('已更新：{name}', { name }) })
   }
 
   const undo = (ids: string[]) => { setEntries(list => list.filter(e => !ids.includes(e.id))); setToast({ text: t('已撤销') }) }
@@ -338,7 +338,7 @@ export default function App() {
 
       {pending ? (
         <FoodSheet pending={pending} meal={meal} onMeal={setMeal} onClose={() => setPending(null)} day={today} today={today}
-          onSave={(portion, grams, day, amount) => { add({ ...pending, amount }, portion, grams, meal, day); setPending(null); setTab('today') }} />
+          onSave={({ portion, grams, day, amount }) => { add({ ...pending, amount }, portion, grams, meal, day); setPending(null); setTab('today') }} />
       ) : null}
 
       {editing ? (
@@ -350,7 +350,7 @@ export default function App() {
           }}
           meal={editing.meal} onMeal={m => setEditing({ ...editing, meal: m })} onClose={() => setEditing(null)}
           saveLabel={t('保存修改')} day={entryDay(editing.entry)} today={today}
-          onSave={(portion, grams, day, amount) => { saveEdit(editing.entry, portion, grams, editing.meal, day, amount); setEditing(null) }} />
+          canRename onSave={saved => { saveEdit(editing.entry, saved, editing.meal); setEditing(null) }} />
       ) : null}
 
       <div className="toast-wrap" role="status" aria-live="polite">

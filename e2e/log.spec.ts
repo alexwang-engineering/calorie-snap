@@ -82,3 +82,14 @@ test('a food can be found anywhere in the log and opened', async ({ page }) => {
   await find.getByRole('searchbox').fill('soup')
   await expect(find.getByRole('status')).toHaveText('Not in your log.')
 })
+
+test('an entry can be renamed', async ({ page }) => {
+  await start(page)
+  await fillByHand(page, { name: 'Bnana', grams: '100', kcal: '89' })
+  await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Name' })).toBeHidden()
+  await addIt(page)
+  await eaten(page).getByRole('button', { name: /^Bnana/ }).click()
+  await page.getByRole('dialog').getByRole('textbox', { name: 'Name' }).fill(' Banana ')
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect(eaten(page).getByRole('button', { name: /^Banana 100 g.*, 89 kcal/ })).toBeVisible()
+})

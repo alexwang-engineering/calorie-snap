@@ -15,14 +15,25 @@ const SOURCE: Record<EntrySource, string> = {
   photo: t('AI 估算'),
 }
 
-export function FoodSheet({ pending, meal, onMeal, day, today, onSave, onClose, saveLabel }: {
+/** What the sheet hands back: the portion eaten, and the details that may have been changed on it. */
+export interface SavedFood {
+  portion: Nutrients
+  grams?: number
+  day: string
+  amount?: string
+  name: string
+}
+
+export function FoodSheet({ pending, meal, onMeal, day, today, canRename, onSave, onClose, saveLabel }: {
   pending: Pending
   meal: MealType
   onMeal: (meal: MealType) => void
   /** The day it was eaten (YYYY-MM-DD), up to today. */
   day: string
   today: string
-  onSave: (portion: Nutrients, grams: number | undefined, day: string, amount?: string) => void
+  onSave: (saved: SavedFood) => void
+  /** Editing an entry: its name can be changed too. */
+  canRename?: boolean
   onClose: () => void
   saveLabel?: string
 }) {
@@ -32,6 +43,7 @@ export function FoodSheet({ pending, meal, onMeal, day, today, onSave, onClose, 
   const grams = parsed !== undefined && parsed > 0 ? parsed : 0
   const setGrams = (g: number) => setTyped(String(Math.round(g * 10) / 10))
   const gramsOk = !pending.per100g || grams > 0
+  const [name, setName] = useState(pending.name)
   const [eatenOn, setEatenOn] = useState(day)
   const dayOk = eatenOn !== '' && eatenOn <= today
   const close = useRef<HTMLButtonElement>(null)
@@ -95,11 +107,16 @@ export function FoodSheet({ pending, meal, onMeal, day, today, onSave, onClose, 
         </p>
 
         <MealPicker meal={meal} onMeal={onMeal} />
+        {canRename ? (
+          <label className="sheet__day">{t('名称')}
+            <input value={name} maxLength={120} onChange={e => setName(e.target.value)} />
+          </label>
+        ) : null}
         <label className="sheet__day">{t('日期')}
           <input type="date" value={eatenOn} max={today} aria-invalid={!dayOk} onChange={e => setEatenOn(e.target.value)} />
         </label>
         {dayOk ? null : <p className="warn" role="alert">{t('请选今天或更早的日期。')}</p>}
-        <button type="button" className="primary" disabled={!gramsOk || !dayOk} onClick={() => onSave(portion, pending.per100g ? grams : undefined, eatenOn, amount)}>
+        <button type="button" className="primary" disabled={!gramsOk || !dayOk} onClick={() => onSave({ portion, grams: pending.per100g ? grams : undefined, day: eatenOn, amount, name: name.trim() || pending.name })}>
           {saveLabel ?? t('加到{meal}', { meal: MEALS.find(([k]) => k === meal)![1] })}
         </button>
       </div>
