@@ -25,9 +25,14 @@
   weeks one tap back.
 - Month calendar against the goal, and a month-by-month summary of the last
   12 months.
-- Change or delete any entry from the past week.
+- Change, rename, move to another day or delete any entry, and find any food
+  in the whole log.
+- Protein, carbs and fat against the day's goals, and a kcal goal of your own.
+- Drinks in ml, judged by the UK criteria for drinks.
+- The same meal as yesterday in one tap, and a day shared as text.
 - Search finds foods you logged before, with your last portion.
-- Backup, restore and CSV export.
+- Backup, restore and CSV export, with a reminder after a month without a
+  backup.
 - Camera scanning in browsers without a native `BarcodeDetector` (Safari,
   Firefox), through a ZXing WebAssembly build loaded only when the camera opens.
 - Playwright journeys in CI: first run, add by hand, change and delete,

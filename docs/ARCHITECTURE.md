@@ -10,18 +10,17 @@ API key off the client. There is no application database — meal entries live i
 ```
 calorie-snap/
 ├── src/                     React 19 + TypeScript frontend (Vite)
-│   ├── main.tsx             app entry
-│   ├── App.tsx              top-level state, day view, meal list
-│   ├── components/
-│   │   ├── FoodConfirmation.tsx   review AI-parsed foods before saving
-│   │   ├── ProfileSetup.tsx       calorie/macro goals
-│   │   └── ProgressRing.tsx       daily progress visual
-│   ├── services/
-│   │   ├── logService.ts          localStorage meal-log persistence
-│   │   └── profileService.ts      localStorage profile/goal persistence
+│   ├── main.tsx             app entry, inside ui/Crash.tsx (a broken screen offers a backup)
+│   ├── App.tsx              top-level state and the Today, Add and Week tabs
+│   ├── i18n.ts              English for every Chinese interface string
+│   ├── components/ProfileSetup.tsx   body details and goals
+│   ├── domain/              pure rules: label criteria, months, barcodes, units, typed numbers
+│   ├── services/            storage, backup, food databases, scanner, photos, sharing
+│   ├── ui/                  food sheet, nutrition label, month calendar, meal picker
 │   └── types/index.ts       shared domain types
 ├── server/                  local proxy (Node, not bundled into the client)
 │   ├── proxy.mjs            Express server; holds ANTHROPIC_API_KEY
+│   ├── guard.mjs            which pages may call it; checks requests and model answers
 │   ├── mealParser.mjs       bounded multi-turn tool-calling loop
 │   └── eval/                8-case prompt-evaluation harness
 ├── electron/main.cjs        Electron desktop host
@@ -40,7 +39,7 @@ flowchart LR
     OFF --> AN
     AN -->|structured foods,<br/>quantities, macros| PX
     PX --> FE
-    FE --> RV[FoodConfirmation<br/>user reviews & edits]
+    FE --> RV[List of foods<br/>user unticks what is wrong]
     RV -->|save| LS[(localStorage)]
 ```
 
@@ -49,9 +48,9 @@ flowchart LR
 2. `mealParser.mjs` runs a **bounded** multi-turn tool-calling loop: it asks the
    model to structure the meal and, when nutrition grounding is needed, calls
    Open Food Facts before returning.
-3. The result is always **reviewable** — `FoodConfirmation` shows the parsed
-   foods, quantities, calories and macros, and the user confirms or edits before
-   anything is saved. Users remain responsible for checking values.
+3. The result is always **reviewable**: the app lists the foods with their
+   quantities and calories, and only the ticked ones are added. Each can be
+   changed or undone afterwards. Users remain responsible for checking values.
 4. Confirmed entries persist to `localStorage` via `logService`. No server-side
    storage, accounts or sync.
 
@@ -75,6 +74,8 @@ app degrades to manual entry when a barcode is unavailable or unrecognised.
 
 - **Key isolation.** The Anthropic key is only ever held by the proxy; the
   client bundle carries no secret and calls a relative `/api` path.
+- **Own pages only.** The proxy refuses requests from other websites, because
+  each one would spend the owner's API credit.
 - **Human-in-the-loop.** AI output is a draft, never an auto-saved fact.
 - **Backend-free v1.** `localStorage` keeps the first version simple; a shared
   backend and cloud sync are explicitly out of scope for now (see [`ROADMAP.md`](ROADMAP.md)).

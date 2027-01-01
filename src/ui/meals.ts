@@ -10,6 +10,8 @@ export interface Pending {
   code?: string
   per100g?: Nutrients
   grams?: number
+  /** Measured in ml, with the drink criteria on its label. */
+  drink?: boolean
   fixed?: Nutrients
   /** An estimate's portion in words, such as "2 slices". */
   amount?: string

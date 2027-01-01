@@ -132,3 +132,21 @@ test('an AI estimate can be halved or doubled before and after it is logged', as
   await page.getByRole('button', { name: 'Save changes' }).click()
   await expect(eaten(page).getByRole('button', { name: /^Pizza .*600 kcal\./ })).toBeVisible()
 })
+
+test('a food the AI got wrong can be left out of the meal', async ({ page }) => {
+  await page.route('**/api/parse-meal', (route) => route.fulfill({ json: { items: [
+    { name: 'Boiled egg', quantity_description: '2 eggs', calories: 140, protein_g: 12, carbs_g: 1, fat_g: 10 },
+    { name: 'Toast', quantity_description: '1 slice', calories: 90, protein_g: 3, carbs_g: 17, fat_g: 1 },
+  ] } }))
+  await start(page)
+  await nav(page, 'Add').click()
+  await page.getByRole('tab', { name: 'Describe' }).click()
+  const split = page.getByRole('button', { name: /split/i })
+  await expect(split).toBeDisabled()
+  await page.locator('textarea').fill('two eggs')
+  await split.click()
+  await page.getByRole('checkbox', { name: /^Toast/ }).uncheck()
+  await page.getByRole('button', { name: 'Add the 1 ticked' }).click()
+  await expect(eaten(page).getByRole('button', { name: /^Boiled egg/ })).toBeVisible()
+  await expect(eaten(page).getByRole('button', { name: /^Toast/ })).toBeHidden()
+})

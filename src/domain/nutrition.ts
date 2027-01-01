@@ -36,11 +36,22 @@ export const FOOD_THRESHOLDS: Record<LabelNutrient, { low: number; high: number;
   salt: { low: 0.3, high: 1.5, highPerPortion: 1.8 },
 }
 
+/**
+ * The same for drinks, per 100 ml, with the per-portion rule for portions over
+ * 150 ml. Scottish Government, Supporting Healthy Choices, tables 1a and 1b.
+ */
+export const DRINK_THRESHOLDS: typeof FOOD_THRESHOLDS = {
+  fat: { low: 1.5, high: 8.75, highPerPortion: 10.5 },
+  sat: { low: 0.75, high: 2.5, highPerPortion: 3 },
+  sugars: { low: 2.5, high: 11.25, highPerPortion: 13.5 },
+  salt: { low: 0.3, high: 0.75, highPerPortion: 0.9 },
+}
+
 /** Level for one nutrient: colour from the per-100 g value, and red if a portion over 100 g passes the per-portion limit. */
-export function levelFor(nutrient: LabelNutrient, per100g: number | undefined, portionGrams?: number): Level {
+export function levelFor(nutrient: LabelNutrient, per100g: number | undefined, portionGrams?: number, drink = false): Level {
   if (per100g === undefined || !Number.isFinite(per100g)) return 'unknown'
-  const t = FOOD_THRESHOLDS[nutrient]
-  if (portionGrams !== undefined && portionGrams > 100 && (per100g * portionGrams) / 100 > t.highPerPortion) return 'high'
+  const t = (drink ? DRINK_THRESHOLDS : FOOD_THRESHOLDS)[nutrient]
+  if (portionGrams !== undefined && portionGrams > (drink ? 150 : 100) && (per100g * portionGrams) / 100 > t.highPerPortion) return 'high'
   if (per100g <= t.low) return 'low'
   if (per100g > t.high) return 'high'
   return 'medium'
