@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { forPortion, levelFor, percentOfRI, totals } from '../src/domain/nutrition'
-import { gramsFromServing, lookupBarcode, offProductToFood, searchFoods, usdaToFood } from '../src/services/foodData'
+import { calmCapitals, gramsFromServing, lookupBarcode, offProductToFood, searchFoods, usdaToFood } from '../src/services/foodData'
 
 // Heinz Beanz in a rich tomato sauce, Open Food Facts 5000157024671, per 100 g.
 const beanz = { product_name: 'Beanz in a rich tomato sauce', brands: 'Heinz', serving_size: '0.5 can (207 g)',
@@ -106,4 +106,8 @@ it('USDA energy is read from kJ when that is all there is, and a food with none 
   expect(food({ nutrientName: 'Energy', value: 1590, unitName: 'kJ' }, { nutrientName: 'Energy', value: 379, unitName: 'KCAL' })?.per100g.kcal).toBe(379)
   expect(food({ nutrientName: 'Energy (Atwater General Factors)', value: 382, unitName: 'KCAL' })?.per100g.kcal).toBe(382)
   expect(food({ nutrientName: 'Protein', value: 13 })).toBeNull()
+})
+
+it('names in capitals are calmed, short ones and mixed ones are left alone', () => {
+  expect(['CHEDDAR CHEESE, MATURE', 'Milk, UHT', 'BLT', '牛奶'].map(calmCapitals)).toEqual(['Cheddar cheese, mature', 'Milk, UHT', 'BLT', '牛奶'])
 })

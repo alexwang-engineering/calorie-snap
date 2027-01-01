@@ -80,6 +80,11 @@ interface UsdaFood {
   foodNutrients: Array<{ nutrientName: string; value: number; unitName?: string }>
 }
 
+/** Branded USDA names arrive in capitals: "CHEDDAR CHEESE" reads better as "Cheddar cheese". */
+export function calmCapitals(name: string): string {
+  return /[a-z]/.test(name) || !/[A-Z]{4}/.test(name) ? name : name[0] + name.slice(1).toLowerCase()
+}
+
 /** USDA search results give nutrients per 100 g; sodium is in mg. */
 export function usdaToFood(food: UsdaFood): FoodItem | null {
   const get = (...names: string[]) => food.foodNutrients.find(x => names.includes(x.nutrientName))?.value
@@ -96,8 +101,8 @@ export function usdaToFood(food: UsdaFood): FoodItem | null {
   const drink = unit === 'ml' || unit === 'mlt'
   const serving = drink || unit === 'g' || unit === 'grm' ? food.servingSize : undefined
   return {
-    name: food.description,
-    brand: food.brandOwner,
+    name: calmCapitals(food.description),
+    brand: food.brandOwner && calmCapitals(food.brandOwner),
     source: 'usda',
     per100g: {
       kcal: energy,
