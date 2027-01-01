@@ -118,3 +118,17 @@ test('an entry logged on the wrong day can be moved', async ({ page }) => {
   await nav(page, 'Week').click()
   await expect(page.getByRole('group', { name: /calories each day/i }).getByRole('button', { name: /30 November, 450 kcal/ })).toBeVisible()
 })
+
+test('an AI estimate can be halved or doubled before and after it is logged', async ({ page }) => {
+  await page.route('**/api/analyze-food', (route) => route.fulfill({ json: { name: 'Pizza', amount: '2 slices', calories: 600, protein: 24, carbs: 70, fat: 22 } }))
+  await start(page)
+  await nav(page, 'Add').click()
+  await page.getByRole('tab', { name: 'Photo' }).click()
+  await page.locator('input[type=file]').setInputFiles({ name: 'p.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('x') })
+  await page.getByRole('dialog').getByRole('button', { name: '× ½' }).click()
+  await addIt(page)
+  await eaten(page).getByRole('button', { name: /^Pizza .*300 kcal\./ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: '× 2' }).click()
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect(eaten(page).getByRole('button', { name: /^Pizza .*600 kcal\./ })).toBeVisible()
+})

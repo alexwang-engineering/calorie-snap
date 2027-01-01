@@ -181,10 +181,11 @@ export default function App() {
       at.setFullYear(y, m - 1, d)
       Object.assign(patch, { createdAt: at.toISOString(), date: day })
     }
-    if (entry.per100g && grams !== undefined) {
+    if (!entry.per100g || grams !== undefined) {
       Object.assign(patch, {
         calories: Math.round(portion.kcal), protein: round1(portion.protein), carbs: round1(portion.carbs), fat: round1(portion.fat),
-        sat: opt(portion.sat), sugars: opt(portion.sugars), salt: opt(portion.salt, 2), grams, amount: `${grams} g`,
+        sat: opt(portion.sat), sugars: opt(portion.sugars), salt: opt(portion.salt, 2),
+        ...(grams === undefined ? {} : { grams, amount: `${grams} g` }),
       })
     }
     setEntries(list => inTimeOrder(list.map(e => e.id === entry.id ? updateLogEntry(e, patch) : e)))

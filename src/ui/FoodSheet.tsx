@@ -44,7 +44,9 @@ export function FoodSheet({ pending, meal, onMeal, day, today, onSave, onClose, 
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  const portion = pending.per100g ? forPortion(pending.per100g, grams) : pending.fixed!
+  // An estimate has no weight, so its portion is a number of helpings.
+  const [times, setTimes] = useState(1)
+  const portion = pending.per100g ? forPortion(pending.per100g, grams) : forPortion(pending.fixed!, times * 100)
   const step = grams >= 200 ? 25 : grams > 10 ? 10 : 1
 
   return (
@@ -70,7 +72,14 @@ export function FoodSheet({ pending, meal, onMeal, day, today, onSave, onClose, 
               <button type="button" className="chip" onClick={() => setGrams(100)}>100 g</button>
             ) : null}
           </div>
-        ) : null}
+        ) : (
+          <div className="portion" role="group" aria-label={t('份量')}>
+            <span className="portion__label" aria-hidden="true">{t('份量')}</span>
+            {([[0.5, '½'], [1, '1'], [1.5, '1½'], [2, '2']] as const).map(([n, label]) => (
+              <button key={n} type="button" className={'chip' + (times === n ? ' is-on' : '')} aria-pressed={times === n} onClick={() => setTimes(n)}>× {label}</button>
+            ))}
+          </div>
+        )}
 
         {gramsOk ? null : <p className="warn" role="alert">{t('请输入大于 0 的克数。')}</p>}
 
