@@ -21,7 +21,6 @@ async function fillByHand(page: Page, food: { name: string; grams: string; kcal:
   await page.getByRole('button', { name: 'Next: see the label' }).click()
 }
 
-export const byHand = fillByHand
 const eaten = (page: Page) => page.getByRole('region', { name: 'Eaten today' })
 const addIt = (page: Page) => page.getByRole('dialog').getByRole('button', { name: /^Add to / }).click()
 
@@ -37,4 +36,15 @@ test('today shows protein, carbs and fat against the goals', async ({ page }) =>
   const list = page.getByRole('list', { name: "Progress to today's goals" })
   await expect(list.getByRole('listitem')).toHaveText(['Protein 50 / 120 g', 'Carbs 0 / 260 g', 'Fat 2 / 70 g'])
   await expect(eaten(page).getByRole('button', { name: /^Tuna/ })).toBeVisible()
+})
+
+test('the week averages every nutrient on the label', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-02T12:00:00'))
+  await start(page)
+  await fillByHand(page, { name: 'Rice', grams: '200', kcal: '130' })
+  await page.getByRole('dialog').getByLabel('Date').fill('2026-12-01')
+  await addIt(page)
+  await nav(page, 'Week').click()
+  const rows = page.getByRole('table', { name: 'Daily average against reference intake' }).getByRole('rowheader')
+  await expect(rows).toHaveText(['Energy', 'Fat', 'Saturates', 'Carbs', 'Sugars', 'Protein', 'Salt'])
 })

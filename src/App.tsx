@@ -795,7 +795,7 @@ function Week({ entries, goal, today, onEdit, onRemove, onRepeat }: { entries: L
     return { key, list, total: totals(list.map(asNutrients)) }
   })
   const logged = byDay.filter(d => d.list.length && d.key !== today)
-  const avg = (k: 'kcal' | 'sat' | 'sugars' | 'salt') => logged.length ? logged.reduce((s, d) => s + d.total[k], 0) / logged.length : null
+  const avg = (k: keyof typeof REFERENCE_INTAKE) => logged.length ? logged.reduce((s, d) => s + d.total[k], 0) / logged.length : null
   const max = Math.max(goal * 1.3, ...byDay.map(d => d.total.kcal))
   const counts = new Map<string, number>()
   for (const e of entries.filter(e => days.includes(entryDay(e)))) counts.set(e.name, (counts.get(e.name) ?? 0) + 1)
@@ -839,7 +839,7 @@ function Week({ entries, goal, today, onEdit, onRemove, onRepeat }: { entries: L
           <h3 id="week-avg-title">{t('每天平均，和参考摄入量比')}</h3>
           <table className="table" aria-labelledby="week-avg-title">
             <tbody>
-              {([['kcal', t('能量'), 'kcal'], ['sat', t('饱和脂肪'), 'g'], ['sugars', t('糖'), 'g'], ['salt', t('盐'), 'g']] as const).map(([k, n, unit]) => {
+              {([['kcal', t('能量'), 'kcal'], ['fat', t('脂肪'), 'g'], ['sat', t('饱和脂肪'), 'g'], ['carbs', t('碳水'), 'g'], ['sugars', t('糖'), 'g'], ['protein', t('蛋白质'), 'g'], ['salt', t('盐'), 'g']] as const).map(([k, n, unit]) => {
                 const v = avg(k)!
                 return <tr key={k}><th scope="row">{n}</th><td>{k === 'kcal' ? Math.round(v) : v.toFixed(1)} {unit}</td><td>{Math.round((v / REFERENCE_INTAKE[k]) * 100)}%</td></tr>
               })}
