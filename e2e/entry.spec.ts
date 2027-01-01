@@ -37,3 +37,20 @@ test('a portion can be typed with a decimal, and an empty portion cannot be save
   await addIt(page)
   await expect(eaten(page).getByRole('button', { name: /^Olive oil 12\.5 g.*, 113 kcal\./ })).toBeVisible()
 })
+
+test('a described meal is added together and undone together', async ({ page }) => {
+  await page.route('**/api/parse-meal', (route) => route.fulfill({ json: { items: [
+    { name: 'Boiled egg', quantity_description: '2 eggs', calories: 140, protein_g: 12, carbs_g: 1, fat_g: 10 },
+    { name: 'Toast', quantity_description: '1 slice', calories: 90, protein_g: 3, carbs_g: 17, fat_g: 1 },
+  ] } }))
+  await start(page)
+  await nav(page, 'Add').click()
+  await page.getByRole('tab', { name: 'Describe' }).click()
+  await page.getByRole('textbox').fill('two eggs and toast')
+  await page.getByRole('button', { name: 'Split into foods' }).click()
+  await page.getByRole('button', { name: 'Add all' }).click()
+  await expect(eaten(page).getByRole('button', { name: /^Boiled egg/ })).toBeVisible()
+  await expect(eaten(page).getByRole('button', { name: /^Toast/ })).toBeVisible()
+  await page.locator('.toast').getByRole('button', { name: 'Undo' }).click()
+  await expect(eaten(page).getByText('Nothing logged yet.')).toBeVisible()
+})

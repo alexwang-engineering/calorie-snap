@@ -115,17 +115,26 @@ export default function App() {
     return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 5)
   }, [entries])
 
-  const add = (p: Pending, portion: Nutrients, grams: number | undefined, mealType: MealType) => {
-    const entry = createLogEntry({
+  const newEntry = (p: Pending, portion: Nutrients, grams: number | undefined, mealType: MealType) =>
+    createLogEntry({
       name: p.name, brand: p.brand, source: p.source, meal: mealType,
       calories: Math.round(portion.kcal), protein: round1(portion.protein), carbs: round1(portion.carbs), fat: round1(portion.fat),
       sat: opt(portion.sat), sugars: opt(portion.sugars), salt: opt(portion.salt, 2),
       grams, per100g: p.per100g, code: p.code, date: localKey(new Date()),
       amount: grams ? `${grams} g` : undefined,
     })
+
+  const add = (p: Pending, portion: Nutrients, grams: number | undefined, mealType: MealType) => {
+    const entry = newEntry(p, portion, grams, mealType)
     setEntries(list => [...list, entry])
     setToast({ text: t('已加到{meal}：{name}', { meal: mealName(mealType), name: p.name }), undoIds: [entry.id] })
-    return entry
+  }
+
+  // Several foods at once (a described meal), with one Undo for all of them.
+  const addAll = (foods: Pending[], mealType: MealType) => {
+    const fresh = foods.map(p => newEntry(p, p.fixed!, undefined, mealType))
+    setEntries(list => [...list, ...fresh])
+    setToast({ text: t('已把 {n} 样加到今天的{meal}', { n: fresh.length, meal: mealName(mealType) }), undoIds: fresh.map(e => e.id) })
   }
 
   const logUsual = (e: LogEntry) => {
@@ -224,7 +233,7 @@ export default function App() {
             onRemove={remove} onAdd={() => setTab('add')} hasProfile={profile !== null}
             onEdit={e => setEditing({ entry: e, meal: e.meal })} />
         ) : tab === 'add' ? (
-          <Add onPick={setPending} onAddFixed={(p, m) => { add(p, p.fixed!, undefined, m) }} meal={meal} entries={entries} />
+          <Add onPick={setPending} onAddAll={foods => { addAll(foods, meal); setTab('today') }} entries={entries} />
         ) : (
           <>
             <Week entries={entries} goal={goal} today={today} onEdit={e => setEditing({ entry: e, meal: e.meal })} onRemove={remove} onRepeat={(list, m) => { repeatMeal(list, m); setTab('today') }} />
@@ -398,7 +407,7 @@ function UsualTile({ entry, colour, onHold, onTap }: { entry: LogEntry; colour: 
 
 // ── Add ───────────────────────────────────────────────────────────────
 
-function Add({ onPick, onAddFixed, meal, entries }: { onPick: (p: Pending) => void; onAddFixed: (p: Pending, m: MealType) => void; meal: MealType; entries: LogEntry[] }) {
+function Add({ onPick, onAddAll, entries }: { onPick: (p: Pending) => void; onAddAll: (foods: Pending[]) => void; entries: LogEntry[] }) {
   const [method, setMethod] = useState<Method>('search')
   const methods: Array<[Method, string, boolean]> = [
     ['search', t('搜索'), true],
@@ -416,7 +425,7 @@ function Add({ onPick, onAddFixed, meal, entries }: { onPick: (p: Pending) => vo
         ))}
       </div>
       {!AI_AVAILABLE ? <p className="fine">{t('拍照和描述一餐需要 app 自己的服务器，所以网页版关掉了；搜索、条码和手动都能用。')}</p> : null}
-      {method === 'search' ? <Search onPick={onPick} entries={entries} /> : method === 'barcode' ? <Barcode onPick={onPick} /> : method === 'manual' ? <Manual onPick={onPick} /> : method === 'photo' ? <Photo onPick={onPick} /> : <Describe onAdd={p => onAddFixed(p, meal)} />}
+      {method === 'search' ? <Search onPick={onPick} entries={entries} /> : method === 'barcode' ? <Barcode onPick={onPick} /> : method === 'manual' ? <Manual onPick={onPick} /> : method === 'photo' ? <Photo onPick={onPick} /> : <Describe onAddAll={onAddAll} />}
     </section>
   )
 }
@@ -619,7 +628,7 @@ function Photo({ onPick }: { onPick: (p: Pending) => void }) {
   )
 }
 
-function Describe({ onAdd }: { onAdd: (p: Pending) => void }) {
+function Describe({ onAddAll }: { onAddAll: (foods: Pending[]) => void }) {
   const [text, setText] = useState('')
   const [items, setItems] = useState<ParsedMealItem[]>([])
   const [msg, setMsg] = useState('')
@@ -642,7 +651,7 @@ function Describe({ onAdd }: { onAdd: (p: Pending) => void }) {
       {items.length ? (
         <>
           <ul className="results">{items.map((it, i) => <li key={i}><span><b>{it.name}</b><small>{it.quantity_description}</small></span><span className="kcal">{Math.round(it.calories)}</span></li>)}</ul>
-          <button type="button" className="primary" onClick={() => { items.forEach(it => onAdd({ name: it.name, source: 'photo', fixed: { kcal: it.calories, protein: it.protein_g, carbs: it.carbs_g, fat: it.fat_g } })); setItems([]); setText('') }}>{t('全部加上')}</button>
+          <button type="button" className="primary" onClick={() => onAddAll(items.map(it => ({ name: it.name, source: 'photo', fixed: { kcal: it.calories, protein: it.protein_g, carbs: it.carbs_g, fat: it.fat_g } })))}>{t('全部加上')}</button>
         </>
       ) : null}
     </div>
