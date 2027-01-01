@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error plain JavaScript module of the local server
-import { originAllowed } from '../server/guard.mjs'
+import { cleanEstimate, cleanMeal, mealProblem, originAllowed, photoProblem } from '../server/guard.mjs'
 
 describe('who may use the local AI server', () => {
   it('lets the app in, wherever it runs', () => {
@@ -18,5 +18,21 @@ describe('who may use the local AI server', () => {
     }
     // A name that points at this computer (DNS rebinding) matches the Host header, and is still refused.
     expect(originAllowed('http://evil.example:5174', 'evil.example:5174')).toBe(false)
+  })
+})
+
+describe('what goes in and out of the AI server', () => {
+  it('refuses requests it cannot use', () => {
+    expect([photoProblem(undefined), photoProblem({ imageBase64: 'x', mediaType: 'text/html' })].every(Boolean)).toBe(true)
+    expect(photoProblem({ imageBase64: 'x', mediaType: 'image/jpeg' })).toBeNull()
+    expect([mealProblem(undefined), mealProblem({ text: '  ' }), mealProblem({ text: 'x'.repeat(2001) })].every(Boolean)).toBe(true)
+    expect(mealProblem({ text: 'two eggs' })).toBeNull()
+  })
+
+  it('tidies what the model answers', () => {
+    expect(cleanEstimate({ name: ' Pizza ', amount: 2, calories: '600 kcal', protein: -3, carbs: null, fat: 22 }))
+      .toEqual({ name: 'Pizza', amount: '', calories: 600, protein: 0, carbs: 0, fat: 22 })
+    expect(cleanMeal({ items: [{ name: 'Egg', calories: 70 }, { calories: 10 }, null] }).items.map((i: { name: string }) => i.name)).toEqual(['Egg'])
+    expect(cleanMeal('sorry')).toEqual({ items: [] })
   })
 })

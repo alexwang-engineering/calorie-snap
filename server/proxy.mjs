@@ -2,7 +2,7 @@ import express from 'express'
 import { readFileSync } from 'fs'
 import { resolve, dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { originAllowed } from './guard.mjs'
+import { cleanEstimate, cleanMeal, mealProblem, originAllowed, photoProblem } from './guard.mjs'
 import { extractJson, parseMeal, PROMPT_V1_BASELINE } from './mealParser.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -60,15 +60,17 @@ if (!ANTHROPIC_API_KEY) {
 }
 
 app.post('/api/analyze-food', async (req, res) => {
-  const { imageBase64, mediaType } = req.body
-  if (!imageBase64 || !mediaType) {
-    res.status(400).json({ error: 'imageBase64 and mediaType are required' })
+  const problem = photoProblem(req.body)
+  if (problem) {
+    res.status(400).json({ error: problem })
     return
   }
+  const { imageBase64, mediaType } = req.body
 
   try {
     const response = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
+      signal: AbortSignal.timeout(60_000),
       headers: {
         'Content-Type': 'application/json',
         'x-api-key': ANTHROPIC_API_KEY,
@@ -96,37 +98,51 @@ app.post('/api/analyze-food', async (req, res) => {
     })
 
     if (!response.ok) {
-      const err = await response.text()
-      res.status(502).json({ error: `Anthropic API error: ${err}` })
+      console.error('analyze-food: the AI service answered', response.status, await response.text())
+      res.status(502).json({ error: 'The AI service did not answer. Please try again.' })
       return
     }
 
     const data = await response.json()
     const text = data.content?.[0]?.text ?? ''
-    res.json(extractJson(text))
+    res.json(cleanEstimate(extractJson(text)))
   } catch (err) {
-    res.status(500).json({ error: String(err) })
+    console.error('analyze-food failed:', err)
+    res.status(500).json({ error: 'The photo could not be read. Please try again.' })
   }
 })
 
 app.post('/api/parse-meal', async (req, res) => {
-  const { text } = req.body
-  if (!text || typeof text !== 'string') {
-    res.status(400).json({ error: "Body must include a 'text' string." })
+  const problem = mealProblem(req.body)
+  if (problem) {
+    res.status(400).json({ error: problem })
     return
   }
+  const { text } = req.body
 
   try {
     // Eval winner (2026-07-09): v1 100% pass vs v2 75% — see server/eval/run-eval.js
     const parsed = await parseMeal(text, PROMPT_V1_BASELINE)
-    res.json(parsed)
+    res.json(cleanMeal(parsed))
   } catch (err) {
     console.error('parseMeal failed:', err)
     res.status(500).json({ error: 'Meal parsing failed. Please try again.' })
   }
 })
 
+// A body that is too big or is not JSON: a short answer, not Express's page with a stack trace.
+app.use((err, _req, res, next) => {
+  if (res.headersSent) { next(err); return }
+  const status = err.status >= 400 && err.status < 500 ? err.status : 500
+  if (status === 500) console.error(err)
+  res.status(status).json({ error: status === 413 ? 'The photo is too large.' : 'The request could not be read.' })
+})
+
 const PORT = 5174
-app.listen(PORT, LAN_MODE ? '0.0.0.0' : '127.0.0.1', () => {
+app.listen(PORT, LAN_MODE ? '0.0.0.0' : '127.0.0.1', error => {
+  if (error) {
+    console.error(error.code === 'EADDRINUSE' ? `Port ${PORT} is already in use: is another copy of the server running?` : error)
+    process.exit(1)
+  }
   console.log(`Calorie Snap proxy running at http://127.0.0.1:${PORT}`)
 })

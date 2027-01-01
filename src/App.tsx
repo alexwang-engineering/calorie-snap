@@ -794,7 +794,7 @@ function Describe({ onAddAll }: { onAddAll: (foods: Pending[]) => void }) {
   }
   return (
     <div className="panel">
-      <label className="field field--wide"><span>{t('用一句话说你吃了什么')}</span><textarea rows={2} value={text} onChange={e => setText(e.target.value)} /></label>
+      <label className="field field--wide"><span>{t('用一句话说你吃了什么')}</span><textarea rows={2} maxLength={2000} value={text} onChange={e => setText(e.target.value)} /></label>
       <button type="button" className="primary" onClick={() => void parse()}>{t('拆分成食物')}</button>
       {msg ? <p className="fine" role="status">{msg}</p> : null}
       {items.length ? (
