@@ -90,6 +90,7 @@
 
 .remind { border: 2px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; flex-wrap: wrap; gap: 8px; }
 .remind p { flex: 1 0 100%; }
+.share { margin-top: 14px; }
 .again { display: flex; flex-direction: column; align-items: flex-start; max-width: 100%; margin: 12px 0 8px; border-radius: 16px; padding: 8px 14px; text-align: left; }
 .again small { font-size: 13px; font-weight: 500; color: var(--muted); overflow-wrap: anywhere; }
 .meal { border-top: 2px solid var(--ink); padding-top: 8px; margin-top: 10px; }

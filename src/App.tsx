@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import './App.css'
 import { DATE_LOCALE, LANG, switchLang, t } from './i18n'
 import { createLogEntry, loadEntries, saveEntries, updateLogEntry, damagedLog, ENTRIES_KEY } from './services/logService'
+import { dayText } from './services/dayText'
 import { download, downloadBackup } from './services/download'
 import { backupDue, backupFileName, daysSinceBackup, entriesToCsv, mergeEntries, parseBackup, remindLater } from './services/backup'
 import { PROFILE_KEY, computeGoals, loadProfile, saveProfile, type UserProfile } from './services/profileService'
@@ -233,6 +234,17 @@ export default function App() {
     setEntries(all => [...all, ...fresh])
     setToast({ text: addedText(fresh.length, mealType), undoIds: fresh.map(e => e.id) })
   }
+  // The phone's share sheet where there is one, otherwise the clipboard.
+  const shareDay = async (day: string) => {
+    const text = dayText(day, entries.filter(e => entryDay(e) === day), goal)
+    try {
+      if (navigator.share) { await navigator.share({ text }); return }
+      await navigator.clipboard.writeText(text)
+      setToast({ text: t('已复制这一天的记录') })
+    } catch (error) {
+      if ((error as Error).name !== 'AbortError') setToast({ text: t('没能分享，再试一次') })
+    }
+  }
   const remove = (id: string) => {
     const gone = entries.find(e => e.id === id)
     setEntries(list => list.filter(e => e.id !== id))
@@ -320,11 +332,12 @@ export default function App() {
           <Add onPick={setPending} onAddAll={foods => { addAll(foods, meal); setTab('today') }} entries={entries} />
         ) : (
           <>
-            <Week entries={entries} goal={goal} today={today} onEdit={e => setEditing({ entry: e, meal: e.meal })} onRemove={remove} onRepeat={(list, m) => { repeatMeal(list, m); setTab('today') }} />
+            <Week onShare={day => void shareDay(day)} entries={entries} goal={goal} today={today} onEdit={e => setEditing({ entry: e, meal: e.meal })} onRemove={remove} onRepeat={(list, m) => { repeatMeal(list, m); setTab('today') }} />
             <Month kcalByDay={kcalByDay} totalsByDay={totalsByDay} goal={goal} today={today} earliest={earliest}
               renderDay={key => <>
                 {totalsByDay.has(key) ? <FoodLabel portion={totalsByDay.get(key)!} /> : null}
                 <MealList entries={entries.filter(e => entryDay(e) === key)} onEdit={e => setEditing({ entry: e, meal: e.meal })} onRemove={remove} level={4} />
+                {totalsByDay.has(key) ? <button type="button" className="chip share" onClick={() => void shareDay(key)}>{t('分享这一天')}</button> : null}
               </>} />
             <FindInLog entries={entries} onEdit={e => setEditing({ entry: e, meal: e.meal })} />
             <YourData entries={entries} profile={profile} onRestore={restore} />
@@ -869,7 +882,7 @@ function YourData({ entries, profile, onRestore }: { entries: LogEntry[]; profil
 
 // ── Week ──────────────────────────────────────────────────────────────
 
-function Week({ entries, goal, today, onEdit, onRemove, onRepeat }: { entries: LogEntry[]; goal: number; today: string; onEdit: (e: LogEntry) => void; onRemove: (id: string) => void; onRepeat: (list: LogEntry[], meal: MealType) => void }) {
+function Week({ onShare, entries, goal, today, onEdit, onRemove, onRepeat }: { onShare: (day: string) => void; entries: LogEntry[]; goal: number; today: string; onEdit: (e: LogEntry) => void; onRemove: (id: string) => void; onRepeat: (list: LogEntry[], meal: MealType) => void }) {
   const [picked, setPicked] = useState<string | null>(null)
   // 0 = the 7 days ending today, 1 = the 7 days before those, and so on.
   const [back, setBack] = useState(0)
@@ -920,6 +933,7 @@ function Week({ entries, goal, today, onEdit, onRemove, onRepeat }: { entries: L
             <h3>{new Date(picked + 'T12:00').toLocaleDateString(DATE_LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })}<span>{Math.round(d.total.kcal)} kcal</span></h3>
             {d.list.length ? <FoodLabel portion={d.total} /> : null}
             {d.list.length ? <MealList entries={d.list} onEdit={onEdit} onRemove={onRemove} onRepeat={picked === today ? undefined : onRepeat} level={4} /> : <p className="empty">{t('这天没有记录。')}</p>}
+            {d.list.length ? <button type="button" className="chip share" onClick={() => onShare(picked)}>{t('分享这一天')}</button> : null}
           </div>
         )
       })() : null}

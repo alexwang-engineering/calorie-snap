@@ -394,6 +394,10 @@ const EN: Record<string, string> = {
   "已恢复 1 条记录": "Restored 1 entry",
   "1 条记录": "1 entry",
   "有 1 天缺数据，可能偏低": "1 day with missing data, may be low",
+  "{kcal} 千卡，目标 {goal}": "{kcal} kcal, goal {goal}",
+  "分享这一天": "Share this day",
+  "已复制这一天的记录": "This day has been copied",
+  "没能分享，再试一次": "That could not be shared. Try again.",
 }
 
 export function t(zh: string, vars?: Record<string, string | number>): string {

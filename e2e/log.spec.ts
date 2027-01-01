@@ -119,3 +119,22 @@ test('a picked day shows its nutrition label', async ({ page }) => {
   await page.locator('.month').getByRole('button', { name: /500 kcal/ }).click()
   await expect(page.locator('.month .day-detail').getByRole('group', { name: 'Nutrition label' })).toContainText('25%')
 })
+
+test('a day can be shared, or copied where there is no share sheet', async ({ page }) => {
+  await page.addInitScript(() => {
+    const page = globalThis as any
+    Object.defineProperty(page.navigator, 'share', { value: undefined, writable: true })
+    Object.defineProperty(page.navigator, 'clipboard', { value: { writeText: async (text: string) => { page.copied = text } } })
+  })
+  await start(page)
+  await fillByHand(page, { name: 'Apple', grams: '100', kcal: '500' })
+  await addIt(page)
+  await nav(page, 'Week').click()
+  await page.getByRole('group', { name: /calories each day/i }).getByRole('button', { name: /500 kcal/ }).click()
+  await page.getByRole('button', { name: 'Share this day' }).click()
+  await expect(page.locator('.toast')).toContainText('This day has been copied')
+  expect(await page.evaluate(() => (globalThis as any).copied)).toContain('- Apple, 100 g, 500 kcal')
+  await page.evaluate(() => { const page = globalThis as any; page.navigator.share = async ({ text }: { text: string }) => { page.shared = text } })
+  await page.getByRole('button', { name: 'Share this day' }).click()
+  await expect.poll(() => page.evaluate(() => (globalThis as any).shared)).toContain('goal 2,100')
+})
