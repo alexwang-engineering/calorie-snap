@@ -160,9 +160,18 @@ export default function App() {
       amount: grams ? `${grams} ${p.drink ? 'ml' : 'g'}` : p.amount,
     }, day === localKey(new Date()) ? new Date() : new Date(`${day}T${MEAL_TIME[mealType]}`))
 
+  // Ask the browser not to clear the log when the device runs low on space.
+  const askedToKeep = useRef(false)
+  const keepStorage = () => {
+    if (askedToKeep.current) return
+    askedToKeep.current = true
+    void navigator.storage?.persist?.().catch(() => false)
+  }
+
   const add = (p: Pending, portion: Nutrients, grams: number | undefined, mealType: MealType, day = localKey(new Date())) => {
     const entry = newEntry(p, portion, grams, mealType, day)
     setEntries(list => inTimeOrder([...list, entry]))
+    keepStorage()
     setToast({
       text: day === localKey(new Date())
         ? t('已加到{meal}：{name}', { meal: mealName(mealType), name: p.name })

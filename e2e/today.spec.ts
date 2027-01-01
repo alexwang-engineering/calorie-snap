@@ -106,3 +106,19 @@ test('the Undo message waits while you point at it', async ({ page }) => {
   await page.mouse.move(5, 5)
   await expect(toast).toBeHidden({ timeout: 9000 })
 })
+
+test('the browser is asked once to keep the log, when the first food is added', async ({ page }) => {
+  await page.addInitScript(() => {
+    const page = globalThis as any
+    page.asked = 0
+    page.navigator.storage.persist = async () => { page.asked++; return true }
+  })
+  const asked = () => page.evaluate(() => (globalThis as any).asked)
+  await start(page)
+  expect(await asked()).toBe(0)
+  for (const name of ['Apple', 'Pear']) {
+    await fillByHand(page, { name, grams: '100', kcal: '52' })
+    await addIt(page)
+  }
+  expect(await asked()).toBe(1)
+})
