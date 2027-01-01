@@ -54,8 +54,8 @@ One big number, calories left, then the day so far as a UK front-of-pack label:
 energy, fat, saturates, sugars and salt as a share of an adult's reference
 intake. **Your usual** turns foods you log often into tiles for the chosen meal:
 hold one to log your usual portion again, tap to change the portion first.
-Tap anything under **Eaten today** to change its portion or move it to
-another meal.
+Under the label, protein, carbs and fat show against the day's goals.
+Tap anything under **Eaten today** to change its name, portion, day or meal.
 
 <table>
 <tr>
@@ -140,13 +140,16 @@ amber and green stay as they are on the pack.
 
 - **Today**: calories left against your goal, and the day's energy, fat,
   saturates, sugars and salt as a percentage of the adult reference intakes.
-- **Your usual**: foods you log often become tiles; hold one to log your usual
-  portion again, tap to change the portion first, undo from the message.
+- **Your usual**: foods you log often become tiles, those for the chosen meal
+  first; hold one to log your usual portion again, tap to change the portion
+  first, undo from the message. A meal you had yesterday can be logged again
+  in one tap.
 - **Add**: search Open Food Facts and USDA FoodData Central together (the app
   says if one of them is not answering); foods you logged before show first,
   at once and offline, with your last portion; scan or type a barcode, copy the
   per-100 g column from a pack, or use the AI photo and describe options.
-- **Food sheet**: portion stepper and the front-of-pack label, coloured low,
+- **Drinks** are measured in ml and judged by the UK criteria for drinks.
+- **Food sheet**: portion stepper or typed amount, the day it was eaten, and the front-of-pack label, coloured low,
   medium or high by the UK criteria per 100 g (per portion above 100 g).
 - **Week**: 7 days against your goal, daily averages against the reference
   intakes, and the foods you logged most. Tap a day's bar to see what you
@@ -156,12 +159,15 @@ amber and green stay as they are on the pack.
   month** table with days logged, the average per day and the days near the
   goal; tap a month to open it in the calendar.
 - **Fix a mistake**: tap any logged food (today or earlier in the week) to
-  change its portion or move it to another meal; × deletes it.
-- Goals from the Mifflin-St Jeor equation with standard activity factors.
+  change its name, portion, day or meal; × deletes it. **Find in your log**
+  (Week tab) finds any food you ever logged.
+- Goals from the Mifflin-St Jeor equation with standard activity factors, or
+  your own daily kcal. Height and weight in cm and kg, or feet and stone.
 - Entries stay in your own browser (`localStorage`); no account.
 - **Your data** (end of the Week tab): download a backup file and restore it on
   another phone or after clearing the browser. Restoring only adds entries
-  that are missing. There is also a CSV export for spreadsheets.
+  that are missing. Today reminds you after a month without a backup. There is
+  also a CSV export for spreadsheets, and a day can be shared as text.
 - English or Chinese (`src/i18n.ts`); a test checks every interface string
   has an English translation.
 
@@ -171,7 +177,9 @@ and the reference intakes in Retained Regulation (EU) No 1169/2011, Annex XIII.
 
 ## AI workflow
 
-The backend proxy keeps the Anthropic API key out of the browser. The meal
+The backend proxy keeps the Anthropic API key out of the browser, answers only
+the app's own pages (`server/guard.mjs`), and checks both what it is sent and
+what the model replies. The meal
 parser runs a bounded multi-turn tool-calling loop: it asks the model to
 structure the meal, uses Open Food Facts for nutrition grounding when needed,
 then returns a reviewable result to the client. Users remain responsible for
@@ -267,9 +275,8 @@ needs an `ANTHROPIC_API_KEY` repository secret.
 Direct dependencies use caret ranges. Five transitive security overrides are
 recorded in `package.json`: `@xmldom/xmldom@0.9.12` (via `@capacitor/cli →
 plist`), `fast-uri@^3.1.4`, `brace-expansion@5.0.12`, `postcss@8.5.23`, and
-`tar@8.0.5` (via `@capacitor/cli` and `electron-builder`; `tar <=8.0.1` carries
-high-severity advisories such as
-[GHSA-mpg7-vg3p-wc3m](https://github.com/advisories/GHSA-mpg7-vg3p-wc3m)). `fast-uri` arrives through `electron-builder → ajv`;
+`tar@8.2.1` (via `@capacitor/cli` and `electron-builder`; `npm audit` reports
+high-severity advisories for `tar <=8.2.0`). `fast-uri` arrives through `electron-builder → ajv`;
 versions `3.0.0–3.1.3` carry a high-severity advisory
 ([GHSA-v2hh-gcrm-f6hx](https://github.com/advisories/GHSA-v2hh-gcrm-f6hx)).
 The overrides keep the audited dependency tree on patched releases while

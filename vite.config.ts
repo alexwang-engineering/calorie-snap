@@ -66,9 +66,10 @@ export default defineConfig({
             options: { cacheName: 'off-api', expiration: { maxEntries: 50, maxAgeSeconds: 86400 } },
           },
           {
-            urlPattern: /^https:\/\/images\.unsplash\.com/,
+            // The camera scanner on iPhone, about 1 MB: kept after its first use, so it also works offline.
+            urlPattern: /\.wasm$/,
             handler: 'CacheFirst',
-            options: { cacheName: 'unsplash-images', expiration: { maxEntries: 30, maxAgeSeconds: 604800 } },
+            options: { cacheName: 'scanner', expiration: { maxEntries: 2 } },
           },
         ],
       },

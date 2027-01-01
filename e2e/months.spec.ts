@@ -13,8 +13,8 @@ async function logOn(page: Page, when: string, name: string, kcal: string) {
   await nav(page, 'Add').click()
   await page.getByRole('tab', { name: 'By hand' }).click()
   await page.getByRole('textbox', { name: 'Name' }).fill(name)
-  await page.getByRole('textbox', { name: 'Grams eaten' }).fill('100')
-  await page.getByRole('textbox', { name: 'Energy kcal' }).fill(kcal)
+  await page.getByRole('textbox', { name: 'Grams eaten' }).fill('1000')
+  await page.getByRole('textbox', { name: 'Energy kcal' }).fill(String(Number(kcal) / 10))
   await page.getByRole('button', { name: 'Next: see the label' }).click()
   await page.getByRole('dialog').getByRole('button', { name: /^Add to / }).click()
 }
@@ -53,7 +53,7 @@ test('year at a glance: one square per day, coloured like the calendar', async (
 
   await nav(page, 'Week').click()
   await expect(page.getByRole('heading', { name: 'The year at a glance' })).toBeVisible()
-  await expect(page.getByRole('img', { name: 'Past year: 3 days logged, 1 near the goal, 1 over, 1 under.' })).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Past year: days logged 3, 1 near the goal, 1 over, 1 under.' })).toBeVisible()
   const year = page.locator('.year__grid')
   await expect(year.locator('.year__day--near')).toHaveCount(1)
   await expect(year.locator('.year__day--over')).toHaveCount(1)
@@ -96,7 +96,7 @@ test('month by month can show a nutrient: salt a day against the reference intak
   const nov = table.getByRole('row', { name: /November 2026/ })
   await expect(nov).toContainText('3 g') // (1.5 + 4.5) / 2 days
   await expect(nov).toContainText('50%') // of 6 g
-  await expect(nov).toContainText('1 days with missing data, may be low')
+  await expect(nov).toContainText('1 day with missing data, may be low')
   await expect(table.getByRole('row', { name: /October 2026/ })).toContainText('3 g')
   await expect(page.getByText('Daily average against the adult reference intake (Salt 6 g).')).toBeVisible()
 

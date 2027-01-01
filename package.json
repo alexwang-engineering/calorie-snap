@@ -26,7 +26,7 @@
     "brace-expansion": "5.0.12",
     "fast-uri": "^3.1.4",
     "postcss": "8.5.23",
-    "tar": "8.0.5"
+    "tar": "8.2.1"
   },
   "build": {
     "appId": "com.wjl.caloriesnap",

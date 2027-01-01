@@ -1,9 +1,25 @@
+import { sameBarcode } from '../domain/barcode'
 import type { LogEntry } from '../types'
 
 export interface PastFood {
   /** The most recent time this food was logged (its portion is offered again). */
   entry: LogEntry
   count: number
+}
+
+/** Every entry whose name or brand contains all the words, newest first. */
+export function findEntries(entries: LogEntry[], query: string): LogEntry[] {
+  const words = norm(query).split(/\s+/).filter(Boolean)
+  if (!words.length) return []
+  return entries
+    .filter(e => { const hay = norm(`${e.name} ${e.brand ?? ''}`); return words.every(w => hay.includes(w)) })
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+}
+
+/** The last time a pack with this barcode was logged: known at once, and offline. */
+export function pastFoodByCode(entries: LogEntry[], code: string): LogEntry | undefined {
+  return entries.filter(e => e.code && e.per100g && e.grams && sameBarcode(e.code, code))
+    .reduce<LogEntry | undefined>((last, e) => (last && last.createdAt > e.createdAt ? last : e), undefined)
 }
 
 const norm = (s: string) => s.toLowerCase().normalize('NFKC')

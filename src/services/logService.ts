@@ -1,7 +1,7 @@
 import type { EntrySource, LogEntry, MealType } from '../types'
 
-const ENTRIES_KEY   = 'calorie-snap-entries'
-const FAVORITES_KEY = 'calorie-snap-favorites'
+export const ENTRIES_KEY =  'calorie-snap-entries'
+const DAMAGED_KEY   = 'calorie-snap-entries-damaged'
 
 // ── Source migration ─────────────────────────────────────────
 
@@ -43,8 +43,9 @@ export function migrateEntry(raw: Record<string, unknown>): LogEntry {
     : undefined
 
   // Date: prefer explicit date field, fall back to slicing createdAt
-  const createdAt = typeof raw.createdAt === 'string' && raw.createdAt
-    ? raw.createdAt
+  const readable = (v: unknown): v is string => typeof v === 'string' && !Number.isNaN(Date.parse(v))
+  const createdAt = readable(raw.createdAt) ? raw.createdAt
+    : readable(raw.date) ? new Date(`${raw.date.slice(0, 10)}T12:00`).toISOString()
     : new Date().toISOString()
   const date = typeof raw.date === 'string' && raw.date
     ? raw.date
@@ -75,6 +76,7 @@ export function migrateEntry(raw: Record<string, unknown>): LogEntry {
     grams:       optionalNumber(raw.grams),
     per100g:     migratePer100g(raw.per100g),
     code:        typeof raw.code === 'string' ? raw.code : undefined,
+    drink:       raw.drink === true ? true : undefined,
   }
 }
 
@@ -100,12 +102,39 @@ function migratePer100g(value: unknown): LogEntry['per100g'] {
 
 // ── Public API ───────────────────────────────────────────────
 
+/**
+ * The app saves right after it loads, so a log it cannot read would be
+ * replaced by an empty one. Put the original text aside first.
+ */
+function keepDamaged(raw: string): LogEntry[] {
+  const kept = localStorage.getItem(DAMAGED_KEY)
+  if (!kept?.includes(raw)) localStorage.setItem(DAMAGED_KEY, kept ? `${kept}\n${raw}` : raw)
+  return []
+}
+
+/** Text of an earlier log that could not be read, if there is one. */
+export function damagedLog(): string | null {
+  try {
+    return localStorage.getItem(DAMAGED_KEY)
+  } catch {
+    return null
+  }
+}
+
+function parseJson(raw: string): unknown {
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return undefined
+  }
+}
+
 export function loadEntries(): LogEntry[] {
   try {
     const raw = localStorage.getItem(ENTRIES_KEY)
     if (!raw) return []
-    const parsed: unknown = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return []
+    const parsed = parseJson(raw)
+    if (!Array.isArray(parsed)) return keepDamaged(raw)
     return parsed
       .filter((item): item is Record<string, unknown> =>
         item !== null && typeof item === 'object'
@@ -116,43 +145,29 @@ export function loadEntries(): LogEntry[] {
   }
 }
 
-export function saveEntries(entries: LogEntry[]): void {
+/** False when the browser refused (storage full, or blocked), so the screen can say so. */
+export function saveEntries(entries: LogEntry[]): boolean {
   try {
     localStorage.setItem(ENTRIES_KEY, JSON.stringify(entries))
+    return true
   } catch {
-    // Storage quota exceeded or private-mode restriction — fail silently
+    return false
   }
-}
-
-export function loadFavorites(): string[] {
-  try {
-    const raw = localStorage.getItem(FAVORITES_KEY)
-    if (!raw) return []
-    const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed.filter((f): f is string => typeof f === 'string') : []
-  } catch {
-    return []
-  }
-}
-
-export function saveFavorites(favorites: string[]): void {
-  try {
-    localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites))
-  } catch {}
 }
 
 /**
  * Create a brand-new LogEntry ready to persist.
- * Called from FoodConfirmation after the user clicks "Confirm".
  */
 export function createLogEntry(
-  fields: Omit<LogEntry, 'id' | 'createdAt' | 'updatedAt'>
+  fields: Omit<LogEntry, 'id' | 'createdAt' | 'updatedAt'>,
+  /** When it was eaten, for a meal logged later. */
+  eatenAt: Date = new Date(),
 ): LogEntry {
   const now = new Date().toISOString()
   return {
     ...fields,
     id:        crypto.randomUUID(),
-    createdAt: now,
+    createdAt: eatenAt.toISOString(),
     updatedAt: now,
   }
 }
@@ -162,7 +177,7 @@ export function createLogEntry(
  */
 export function updateLogEntry(
   existing: LogEntry,
-  patch: Partial<Omit<LogEntry, 'id' | 'createdAt'>>
+  patch: Partial<Omit<LogEntry, 'id'>>
 ): LogEntry {
   return {
     ...existing,

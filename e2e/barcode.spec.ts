@@ -74,3 +74,33 @@ test('a barcode typed by hand that is not in Open Food Facts says so', async ({ 
   await page.getByRole('button', { name: 'Look up' }).click()
   await expect(page.getByText(/This barcode is not in Open Food Facts/)).toBeVisible()
 })
+
+test('the camera can be closed, and is released when you leave while it is opening', async ({ page }) => {
+  await page.addInitScript(() => {
+    const page = globalThis as any
+    page.tracks = []
+    page.navigator.mediaDevices.getUserMedia = async () => {
+      const canvas = page.document.createElement('canvas')
+      canvas.getContext('2d').fillRect(0, 0, 9, 9) // a blank picture, so nothing is ever read
+      const stream = canvas.captureStream(5)
+      page.tracks.push(...stream.getTracks())
+      await new Promise(done => page.setTimeout(done, page.slow ? 800 : 0))
+      return stream
+    }
+  })
+  const live = () => page.evaluate(() => (globalThis as any).tracks.filter((t: any) => t.readyState === 'live').length)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Skip for now' }).click()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Add' }).click()
+  await page.getByRole('tab', { name: 'Barcode' }).click()
+  await page.getByRole('button', { name: 'Scan with camera' }).click()
+  await page.getByRole('button', { name: 'Close camera' }).click({ timeout: 15_000 })
+  expect(await live()).toBe(0)
+  await expect(page.getByRole('button', { name: 'Scan with camera' })).toBeVisible()
+
+  await page.evaluate(() => { (globalThis as any).slow = true })
+  await page.getByRole('button', { name: 'Scan with camera' }).click()
+  await expect.poll(() => page.evaluate(() => (globalThis as any).tracks.length)).toBe(2)
+  await page.getByRole('tab', { name: 'Search' }).click()
+  await expect.poll(live).toBe(0)
+})

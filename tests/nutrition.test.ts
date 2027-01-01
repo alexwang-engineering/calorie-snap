@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { forPortion, levelFor, percentOfRI, totals } from '../src/domain/nutrition'
-import { gramsFromServing, lookupBarcode, offProductToFood, searchFoods, usdaToFood } from '../src/services/foodData'
+import { calmCapitals, gramsFromServing, lookupBarcode, offProductToFood, searchFoods, usdaToFood } from '../src/services/foodData'
 
 // Heinz Beanz in a rich tomato sauce, Open Food Facts 5000157024671, per 100 g.
 const beanz = { product_name: 'Beanz in a rich tomato sauce', brands: 'Heinz', serving_size: '0.5 can (207 g)',
@@ -77,4 +77,37 @@ describe('food data', () => {
     const fetchFn = vi.fn(async () => new Response(JSON.stringify({ status: 0 }), { status: 404 })) as unknown as typeof fetch
     expect(await lookupBarcode('0000', fetchFn)).toBeNull()
   })
+})
+
+describe('drinks', () => {
+  it('are judged per 100 ml, with their own portion rule', () => {
+    expect(levelFor('sugars', 10.6)).toBe('medium')
+    expect(levelFor('sugars', 11.3, undefined, true)).toBe('high')
+    expect(levelFor('sugars', 2.6, 100, true)).toBe('medium')
+    expect(levelFor('sugars', 10.6, 150, true)).toBe('medium')
+    expect(levelFor('sugars', 10.6, 330, true)).toBe('high')
+  })
+
+  it('are recognised from a serving or pack measured by volume', () => {
+    const product = (extra: object) => offProductToFood({ product_name: 'X', nutriments: { 'energy-kcal_100g': 42 }, ...extra })!
+    expect(product({ serving_size: '1 can (330 ml)' })).toMatchObject({ drink: true, portionGrams: 330 })
+    expect(product({ serving_size: '33 cl' })).toMatchObject({ drink: true, portionGrams: 330 })
+    expect(product({ serving_quantity: 200, serving_quantity_unit: 'ml' })).toMatchObject({ drink: true, portionGrams: 200 })
+    expect(product({ product_quantity_unit: 'ml' })).toMatchObject({ drink: true, portionGrams: 250 })
+    expect(product({ serving_size: '30 g', product_quantity_unit: 'ml' })).toMatchObject({ drink: undefined, portionGrams: 30 })
+    expect(product({ serving_size: '1 slice (40 g)' }).drink).toBeUndefined()
+    expect(usdaToFood({ description: 'Cola', servingSize: 355, servingSizeUnit: 'MLT', foodNutrients: [{ nutrientName: 'Energy', value: 42 }] })).toMatchObject({ drink: true, portionGrams: 355 })
+  })
+})
+
+it('USDA energy is read from kJ when that is all there is, and a food with none is left out', () => {
+  const food = (...foodNutrients: Array<{ nutrientName: string; value: number; unitName?: string }>) => usdaToFood({ description: 'Oats', foodNutrients })
+  expect(food({ nutrientName: 'Energy', value: 1590, unitName: 'kJ' })?.per100g.kcal).toBeCloseTo(380, 0)
+  expect(food({ nutrientName: 'Energy', value: 1590, unitName: 'kJ' }, { nutrientName: 'Energy', value: 379, unitName: 'KCAL' })?.per100g.kcal).toBe(379)
+  expect(food({ nutrientName: 'Energy (Atwater General Factors)', value: 382, unitName: 'KCAL' })?.per100g.kcal).toBe(382)
+  expect(food({ nutrientName: 'Protein', value: 13 })).toBeNull()
+})
+
+it('names in capitals are calmed, short ones and mixed ones are left alone', () => {
+  expect(['CHEDDAR CHEESE, MATURE', 'Milk, UHT', 'BLT', '牛奶'].map(calmCapitals)).toEqual(['Cheddar cheese, mature', 'Milk, UHT', 'BLT', '牛奶'])
 })
