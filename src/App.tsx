@@ -1,19 +1,21 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent, type ReactNode } from 'react'
 import './App.css'
 import { DATE_LOCALE, LANG, switchLang, t } from './i18n'
 import { createLogEntry, loadEntries, saveEntries, updateLogEntry, damagedLog, ENTRIES_KEY } from './services/logService'
-import { backupFileName, buildBackup, entriesToCsv, mergeEntries, parseBackup } from './services/backup'
+import { dayText } from './services/dayText'
+import { download, downloadBackup } from './services/download'
+import { backupDue, backupFileName, daysSinceBackup, entriesToCsv, mergeEntries, parseBackup, remindLater } from './services/backup'
 import { PROFILE_KEY, computeGoals, loadProfile, saveProfile, type UserProfile } from './services/profileService'
 import { lookupBarcode, makeCachedSearch, type FoodItem } from './services/foodData'
 import { barcodeProblem, cleanBarcode } from './domain/barcode'
 import { preparePhoto } from './services/photo'
 import { createDetector, type Detector } from './services/barcodeScanner'
-import { matchPastFoods, pastFoodByCode } from './services/pastFoods'
+import { findEntries, matchPastFoods, pastFoodByCode } from './services/pastFoods'
 import { REFERENCE_INTAKE, totals, type Nutrients } from './domain/nutrition'
 import { DEFAULT_GOALS, type LogEntry, type MacroGoals, type MealType } from './types'
 import { ProfileSetup } from './components/ProfileSetup'
 import { FoodLabel, LevelDots } from './ui/Label'
-import { FoodSheet } from './ui/FoodSheet'
+import { FoodSheet, type SavedFood } from './ui/FoodSheet'
 import { MANUAL_FIELDS, readManual } from './ui/manualEntry'
 import { radioKeyTarget } from './ui/dialogFocus'
 import { MealPicker } from './ui/MealPicker'
@@ -63,6 +65,7 @@ export default function App() {
   const mealPickedAt = useRef(0)
   const setMeal = useCallback((m: MealType) => { mealPickedAt.current = Date.now(); setMealState(m) }, [])
   const [pending, setPending] = useState<Pending | null>(null)
+  const [remind, setRemind] = useState(() => backupDue(entries.length))
   const [editing, setEditing] = useState<{ entry: LogEntry; meal: MealType } | null>(null)
   // undoIds: entries just added (undo removes them). restore: an entry just deleted (undo puts it back).
   const [toast, setToast] = useState<{ text: string; undoIds?: string[]; restore?: LogEntry } | null>(null)
@@ -186,7 +189,7 @@ export default function App() {
   const addAll = (foods: Pending[], mealType: MealType) => {
     const fresh = foods.map(p => newEntry(p, p.fixed!, undefined, mealType))
     setEntries(list => [...list, ...fresh])
-    setToast({ text: t('已把 {n} 样加到今天的{meal}', { n: fresh.length, meal: mealName(mealType) }), undoIds: fresh.map(e => e.id) })
+    setToast({ text: addedText(fresh.length, mealType), undoIds: fresh.map(e => e.id) })
   }
 
   const logUsual = (e: LogEntry) => {
@@ -200,8 +203,8 @@ export default function App() {
     }, e.grams, meal)
   }
 
-  const saveEdit = (entry: LogEntry, portion: Nutrients, grams: number | undefined, mealType: MealType, day: string, amount = entry.amount) => {
-    const patch: Partial<LogEntry> = { meal: mealType }
+  const saveEdit = (entry: LogEntry, { portion, grams, day, amount = entry.amount, name }: SavedFood, mealType: MealType) => {
+    const patch: Partial<LogEntry> = { meal: mealType, name }
     if (day !== entryDay(entry)) {
       // Same time of day, on the day chosen.
       const at = new Date(entry.createdAt)
@@ -217,7 +220,7 @@ export default function App() {
       })
     }
     setEntries(list => inTimeOrder(list.map(e => e.id === entry.id ? updateLogEntry(e, patch) : e)))
-    setToast({ text: t('已更新：{name}', { name: entry.name }) })
+    setToast({ text: t('已更新：{name}', { name }) })
   }
 
   const undo = (ids: string[]) => { setEntries(list => list.filter(e => !ids.includes(e.id))); setToast({ text: t('已撤销') }) }
@@ -229,7 +232,18 @@ export default function App() {
       grams: e.grams, per100g: e.per100g, code: e.code, drink: e.drink, amount: e.amount, date: localKey(new Date()),
     }))
     setEntries(all => [...all, ...fresh])
-    setToast({ text: t('已把 {n} 样加到今天的{meal}', { n: fresh.length, meal: mealName(mealType) }), undoIds: fresh.map(e => e.id) })
+    setToast({ text: addedText(fresh.length, mealType), undoIds: fresh.map(e => e.id) })
+  }
+  // The phone's share sheet where there is one, otherwise the clipboard.
+  const shareDay = async (day: string) => {
+    const text = dayText(day, entries.filter(e => entryDay(e) === day), goal)
+    try {
+      if (navigator.share) { await navigator.share({ text }); return }
+      await navigator.clipboard.writeText(text)
+      setToast({ text: t('已复制这一天的记录') })
+    } catch (error) {
+      if ((error as Error).name !== 'AbortError') setToast({ text: t('没能分享，再试一次') })
+    }
   }
   const remove = (id: string) => {
     const gone = entries.find(e => e.id === id)
@@ -250,7 +264,7 @@ export default function App() {
     if (added) setEntries(merged)
     const profileRestored = profile === null && parsed.profile !== null
     if (profileRestored) setProfile(saveProfile(parsed.profile!, parsed.profile))
-    setToast({ text: added || profileRestored ? t('已恢复 {n} 条记录', { n: added }) : t('备份里的记录都已经在了') })
+    setToast({ text: added || profileRestored ? added === 1 ? t('已恢复 1 条记录') : t('已恢复 {n} 条记录', { n: added }) : t('备份里的记录都已经在了') })
   }
 
   // Each tab starts at its top, not where the last one was scrolled to.
@@ -305,14 +319,27 @@ export default function App() {
           <Today goals={goals} day={day} entries={todayEntries} usual={usual} meal={meal} onMeal={setMeal} onUsual={logUsual} yesterday={yesterdayEntries} onRepeat={repeatMeal}
             onOpenUsual={e => setPending(entryToPending(e))}
             onRemove={remove} onAdd={() => setTab('add')} hasProfile={profile !== null}
-            onEdit={e => setEditing({ entry: e, meal: e.meal })} />
+            onEdit={e => setEditing({ entry: e, meal: e.meal })}>
+            {remind ? (
+              <section className="remind" aria-label={t('备份提醒')}>
+                <p>{t('你的 {n} 条记录只在这个浏览器里，已经一个月没有备份了。', { n: entries.length })}</p>
+                <button type="button" className="chip" onClick={() => { downloadBackup(entries, profile); setRemind(false) }}>{t('下载备份')}</button>
+                <button type="button" className="chip" onClick={() => { remindLater(); setRemind(false) }}>{t('过两周再说')}</button>
+              </section>
+            ) : null}
+          </Today>
         ) : tab === 'add' ? (
           <Add onPick={setPending} onAddAll={foods => { addAll(foods, meal); setTab('today') }} entries={entries} />
         ) : (
           <>
-            <Week entries={entries} goal={goal} today={today} onEdit={e => setEditing({ entry: e, meal: e.meal })} onRemove={remove} onRepeat={(list, m) => { repeatMeal(list, m); setTab('today') }} />
+            <Week onShare={day => void shareDay(day)} entries={entries} goal={goal} today={today} onEdit={e => setEditing({ entry: e, meal: e.meal })} onRemove={remove} onRepeat={(list, m) => { repeatMeal(list, m); setTab('today') }} />
             <Month kcalByDay={kcalByDay} totalsByDay={totalsByDay} goal={goal} today={today} earliest={earliest}
-              renderDay={key => <MealList entries={entries.filter(e => entryDay(e) === key)} onEdit={e => setEditing({ entry: e, meal: e.meal })} onRemove={remove} level={4} />} />
+              renderDay={key => <>
+                {totalsByDay.has(key) ? <FoodLabel portion={totalsByDay.get(key)!} /> : null}
+                <MealList entries={entries.filter(e => entryDay(e) === key)} onEdit={e => setEditing({ entry: e, meal: e.meal })} onRemove={remove} level={4} />
+                {totalsByDay.has(key) ? <button type="button" className="chip share" onClick={() => void shareDay(key)}>{t('分享这一天')}</button> : null}
+              </>} />
+            <FindInLog entries={entries} onEdit={e => setEditing({ entry: e, meal: e.meal })} />
             <YourData entries={entries} profile={profile} onRestore={restore} />
           </>
         )}
@@ -328,7 +355,7 @@ export default function App() {
 
       {pending ? (
         <FoodSheet pending={pending} meal={meal} onMeal={setMeal} onClose={() => setPending(null)} day={today} today={today}
-          onSave={(portion, grams, day, amount) => { add({ ...pending, amount }, portion, grams, meal, day); setPending(null); setTab('today') }} />
+          onSave={({ portion, grams, day, amount }) => { add({ ...pending, amount }, portion, grams, meal, day); setPending(null); setTab('today') }} />
       ) : null}
 
       {editing ? (
@@ -340,7 +367,7 @@ export default function App() {
           }}
           meal={editing.meal} onMeal={m => setEditing({ ...editing, meal: m })} onClose={() => setEditing(null)}
           saveLabel={t('保存修改')} day={entryDay(editing.entry)} today={today}
-          onSave={(portion, grams, day, amount) => { saveEdit(editing.entry, portion, grams, editing.meal, day, amount); setEditing(null) }} />
+          canRename onSave={saved => { saveEdit(editing.entry, saved, editing.meal); setEditing(null) }} />
       ) : null}
 
       <div className="toast-wrap" role="status" aria-live="polite">
@@ -357,14 +384,17 @@ export default function App() {
   )
 }
 
+function addedText(n: number, meal: MealType) {
+  return n === 1 ? t('已把 1 样加到今天的{meal}', { meal: mealName(meal) }) : t('已把 {n} 样加到今天的{meal}', { n, meal: mealName(meal) })
+}
 function mealName(m: MealType) { return MEALS.find(([k]) => k === m)![1] }
 function round1(v: number) { return Math.round(v * 10) / 10 }
 function opt(v: number | undefined, digits = 1) { return v === undefined ? undefined : Math.round(v * 10 ** digits) / 10 ** digits }
 
 // ── Today ─────────────────────────────────────────────────────────────
 
-function Today({ yesterday, onRepeat, goals, day, entries, usual, meal, onMeal, onUsual, onOpenUsual, onRemove, onAdd, hasProfile, onEdit }: {
-  yesterday: LogEntry[]; onRepeat: (list: LogEntry[], meal: MealType) => void
+function Today({ children, yesterday, onRepeat, goals, day, entries, usual, meal, onMeal, onUsual, onOpenUsual, onRemove, onAdd, hasProfile, onEdit }: {
+  children?: ReactNode; yesterday: LogEntry[]; onRepeat: (list: LogEntry[], meal: MealType) => void
   goals: MacroGoals; day: ReturnType<typeof totals>; entries: LogEntry[]; usual: Array<{ entry: LogEntry; count: number }>
   meal: MealType; onMeal: (m: MealType) => void; onUsual: (e: LogEntry) => void; onOpenUsual: (e: LogEntry) => void
   onRemove: (id: string) => void; onAdd: () => void; hasProfile: boolean; onEdit: (e: LogEntry) => void
@@ -432,6 +462,7 @@ function Today({ yesterday, onRepeat, goals, day, entries, usual, meal, onMeal, 
         <h2 id="meals-title">{t('今天吃了什么')}</h2>
         {entries.length === 0 ? <p className="empty">{t('还没有记录。')}</p> : <MealList entries={entries} onEdit={onEdit} onRemove={onRemove} />}
       </section>
+      {children}
     </>
   )
 }
@@ -558,7 +589,9 @@ function Search({ onPick, entries }: { onPick: (p: Pending) => void; entries: Lo
     const id = ++latest.current
     if (!query.trim()) { setState({ loading: false, items: [], failed: [], done: false }); return }
     setState(s => ({ ...s, loading: true }))
-    const result = await searchFoodsCached(query)
+    const result = await searchFoodsCached(query, items => {
+      if (id === latest.current) setState({ loading: true, items, failed: [], done: false })
+    })
     if (id !== latest.current) return
     setState({ loading: false, items: result.items, failed: result.failed, done: true })
   }, [])
@@ -716,10 +749,12 @@ function Manual({ onPick }: { onPick: (p: Pending) => void }) {
   )
 }
 
+// No `capture` on the input: with it, phones open the camera at once and never offer your photos.
 function Photo({ onPick }: { onPick: (p: Pending) => void }) {
   const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
   const analyse = async (file: File) => {
-    setMsg(t('正在估算食物和营养...'))
+    setMsg(t('正在估算食物和营养...')); setBusy(true)
     try {
       const response = await fetch(`${API_BASE}/api/analyze-food`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -733,11 +768,13 @@ function Photo({ onPick }: { onPick: (p: Pending) => void }) {
       onPick({ name: est.name, source: 'photo', amount: est.amount, fixed: { kcal: est.calories, protein: est.protein, carbs: est.carbs, fat: est.fat } })
     } catch {
       setMsg(t('暂时无法识别这张图片。你可以换一张照片，或者改用手动输入。'))
+    } finally {
+      setBusy(false)
     }
   }
   return (
     <div className="panel">
-      <label className="primary as-button">{t('拍一张或选一张照片')}<input type="file" accept="image/*" capture="environment" className="sr-only" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void analyse(f) }} /></label>
+      <label className="primary as-button" aria-disabled={busy}>{t('拍一张或选一张照片')}<input type="file" accept="image/*" disabled={busy} className="sr-only" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void analyse(f) }} /></label>
       <p className="fine">{t('AI 根据照片估算，结果是估计值，保存前可以看一下。')}</p>
       {msg ? <p className="fine" role="status">{msg}</p> : null}
     </div>
@@ -747,64 +784,99 @@ function Photo({ onPick }: { onPick: (p: Pending) => void }) {
 function Describe({ onAddAll }: { onAddAll: (foods: Pending[]) => void }) {
   const [text, setText] = useState('')
   const [items, setItems] = useState<ParsedMealItem[]>([])
+  const [dropped, setDropped] = useState<ReadonlySet<number>>(new Set())
+  const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+  const chosen = items.filter((_, i) => !dropped.has(i))
   const parse = async () => {
-    if (!text.trim()) return
-    setMsg(t('正在拆分…')); setItems([])
+    if (!text.trim() || busy) return
+    setMsg(t('正在拆分…')); setItems([]); setDropped(new Set()); setBusy(true)
     try {
       const response = await fetch(`${API_BASE}/api/parse-meal`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })
       if (!response.ok) throw new Error(String(response.status))
       const data = await response.json() as { items?: ParsedMealItem[] }
       if (!data.items?.length) { setMsg(t('没有识别出食物。试试更具体的描述，例如"两个鸡蛋和一片吐司"。')); return }
       setItems(data.items); setMsg('')
-    } catch { setMsg(t('解析失败，请稍后再试，或改用其他录入方式。')) }
+    } catch { setMsg(t('解析失败，请稍后再试，或改用其他录入方式。')) } finally { setBusy(false) }
   }
   return (
     <div className="panel">
-      <label className="field field--wide"><span>{t('用一句话说你吃了什么')}</span><textarea rows={2} value={text} onChange={e => setText(e.target.value)} /></label>
-      <button type="button" className="primary" onClick={() => void parse()}>{t('拆分成食物')}</button>
+      <label className="field field--wide"><span>{t('用一句话说你吃了什么')}</span><textarea rows={2} maxLength={2000} value={text} onChange={e => setText(e.target.value)} /></label>
+      <button type="button" className="primary" disabled={busy || !text.trim()} onClick={() => void parse()}>{t('拆分成食物')}</button>
       {msg ? <p className="fine" role="status">{msg}</p> : null}
       {items.length ? (
         <>
-          <ul className="results">{items.map((it, i) => <li key={i}><span><b>{it.name}</b><small>{it.quantity_description}</small></span><span className="kcal">{Math.round(it.calories)}</span></li>)}</ul>
-          <button type="button" className="primary" onClick={() => onAddAll(items.map(it => ({ name: it.name, source: 'photo', amount: it.quantity_description, fixed: { kcal: it.calories, protein: it.protein_g, carbs: it.carbs_g, fat: it.fat_g } })))}>{t('全部加上')}</button>
+          <ul className="results">{items.map((it, i) => (
+            <li key={i}>
+              <label className="check check--food">
+                <input type="checkbox" checked={!dropped.has(i)} onChange={() => setDropped(old => {
+                  const next = new Set(old)
+                  if (!next.delete(i)) next.add(i)
+                  return next
+                })} />
+                <span><b>{it.name}</b><small>{it.quantity_description}</small></span>
+                <span className="kcal">{Math.round(it.calories)} kcal</span>
+              </label>
+            </li>
+          ))}</ul>
+          <p className="fine">{t('不对的去掉勾，只加上勾着的。')}</p>
+          <button type="button" className="primary" disabled={chosen.length === 0} onClick={() => onAddAll(chosen.map(it => ({ name: it.name, source: 'photo', amount: it.quantity_description, fixed: { kcal: it.calories, protein: it.protein_g, carbs: it.carbs_g, fat: it.fat_g } })))}>{chosen.length === items.length ? t('全部加上') : t('加上勾着的 {n} 样', { n: chosen.length })}</button>
         </>
       ) : null}
     </div>
   )
 }
 
+// ── Find something in the whole log ───────────────────────────────
+
+const FOUND_LIMIT = 30
+
+function FindInLog({ entries, onEdit }: { entries: LogEntry[]; onEdit: (e: LogEntry) => void }) {
+  const [q, setQ] = useState('')
+  const found = useMemo(() => findEntries(entries, q), [entries, q])
+  if (!entries.length) return null
+  return (
+    <section aria-labelledby="find-title">
+      <h2 id="find-title">{t('在记录里找')}</h2>
+      <label className="field">
+        <span className="sr-only">{t('食物或品牌')}</span>
+        <input type="search" value={q} placeholder={t('食物或品牌')} onChange={e => setQ(e.target.value)} />
+      </label>
+      {q.trim() ? <p className="fine" role="status">{found.length === 0 ? t('没有记过这个。') : found.length === 1 ? t('记过 1 次') : t('记过 {n} 次', { n: found.length })}{found.length > FOUND_LIMIT ? t('，下面是最近的 {n} 次', { n: FOUND_LIMIT }) : ''}</p> : null}
+      <ul className="results">
+        {found.slice(0, FOUND_LIMIT).map(e => (
+          <li key={e.id}>
+            <button type="button" onClick={() => onEdit(e)}>
+              <span><b>{e.name}</b><small>{[new Date(e.createdAt).toLocaleDateString(DATE_LOCALE, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }), mealName(e.meal), e.grams ? portionText(e) : e.amount].filter(Boolean).join(', ')}</small></span>
+              <span className="kcal">{e.calories} kcal</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 // ── Your data: backup, restore and spreadsheet export ─────────────
-
-function download(name: string, type: string, body: string) {
-  const url = URL.createObjectURL(new Blob([body], { type }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
-function downloadBackup(entries: LogEntry[], profile: UserProfile | null) {
-  download(backupFileName('json'), 'application/json', JSON.stringify(buildBackup(entries, profile), null, 1))
-}
 
 function YourData({ entries, profile, onRestore }: { entries: LogEntry[]; profile: UserProfile | null; onRestore: (text: string) => void }) {
   const file = useRef<HTMLInputElement>(null)
   const days = new Set(entries.map(entryDay)).size
   const damaged = damagedLog()
+  const [since, setSince] = useState(daysSinceBackup)
   return (
     <section aria-labelledby="data-title">
       <h2 id="data-title">{t('你的数据')}</h2>
       <p className="gentle">
         {t('记录只保存在这个浏览器里。存一份备份，换手机或清理浏览器以后可以恢复。')}
       </p>
-      <p className="fine">{t('{n} 条记录，{days} 天', { n: entries.length, days })}</p>
+      <p className="fine">
+        {entries.length === 1 ? t('1 条记录') : t('{n} 条记录，天数 {days}', { n: entries.length, days })}{' · '}
+        {since === null ? t('还没有备份过') : since === 0 ? t('今天备份过') : since === 1 ? t('昨天备份过') : t('{n} 天前备份过', { n: since })}
+      </p>
       <div className="data-actions">
         <button type="button" className="chip" disabled={entries.length === 0 && !profile}
-          onClick={() => downloadBackup(entries, profile)}>
+          onClick={() => { downloadBackup(entries, profile); setSince(0) }}>
           {t('下载备份')}
         </button>
         <button type="button" className="chip" disabled={entries.length === 0}
@@ -832,7 +904,7 @@ function YourData({ entries, profile, onRestore }: { entries: LogEntry[]; profil
 
 // ── Week ──────────────────────────────────────────────────────────────
 
-function Week({ entries, goal, today, onEdit, onRemove, onRepeat }: { entries: LogEntry[]; goal: number; today: string; onEdit: (e: LogEntry) => void; onRemove: (id: string) => void; onRepeat: (list: LogEntry[], meal: MealType) => void }) {
+function Week({ onShare, entries, goal, today, onEdit, onRemove, onRepeat }: { onShare: (day: string) => void; entries: LogEntry[]; goal: number; today: string; onEdit: (e: LogEntry) => void; onRemove: (id: string) => void; onRepeat: (list: LogEntry[], meal: MealType) => void }) {
   const [picked, setPicked] = useState<string | null>(null)
   // 0 = the 7 days ending today, 1 = the 7 days before those, and so on.
   const [back, setBack] = useState(0)
@@ -881,7 +953,9 @@ function Week({ entries, goal, today, onEdit, onRemove, onRepeat }: { entries: L
         return (
           <div className="day-detail">
             <h3>{new Date(picked + 'T12:00').toLocaleDateString(DATE_LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })}<span>{Math.round(d.total.kcal)} kcal</span></h3>
+            {d.list.length ? <FoodLabel portion={d.total} /> : null}
             {d.list.length ? <MealList entries={d.list} onEdit={onEdit} onRemove={onRemove} onRepeat={picked === today ? undefined : onRepeat} level={4} /> : <p className="empty">{t('这天没有记录。')}</p>}
+            {d.list.length ? <button type="button" className="chip share" onClick={() => onShare(picked)}>{t('分享这一天')}</button> : null}
           </div>
         )
       })() : null}

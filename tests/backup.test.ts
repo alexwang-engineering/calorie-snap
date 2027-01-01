@@ -1,5 +1,6 @@
+import { migrateEntry } from '../src/services/logService'
 import { describe, expect, it } from 'vitest'
-import { backupFileName, buildBackup, entriesToCsv, mergeEntries, parseBackup } from '../src/services/backup'
+import { backupFileName, buildBackup, entriesToCsv, mergeEntries, parseBackup, backupDue, daysSinceBackup, noteBackup, remindLater } from '../src/services/backup'
 import type { LogEntry } from '../src/types'
 import type { UserProfile } from '../src/services/profileService'
 
@@ -64,7 +65,7 @@ describe('entriesToCsv', () => {
       entry({ name: '=HYPERLINK("x")', calories: 149.6 }),
     ])
     const lines = csv.trimEnd().split('\r\n')
-    expect(lines[0]).toBe('date,time,meal,name,brand,grams,kcal,protein_g,carbs_g,fat_g,sat_fat_g,sugars_g,salt_g,source')
+    expect(lines[0]).toBe('date,time,meal,name,brand,grams,kcal,protein_g,carbs_g,fat_g,sat_fat_g,sugars_g,salt_g,source,portion')
     expect(lines).toHaveLength(3)
     expect(lines[1]).toContain(`"'=HYPERLINK(""x"")"`)
     expect(lines[1]).toContain(',150,')
@@ -78,4 +79,23 @@ describe('backupFileName', () => {
     expect(backupFileName('json', new Date(2026, 0, 5, 23, 30))).toBe('calorie-snap-2026-01-05.json')
     expect(backupFileName('csv', new Date(2026, 11, 14))).toBe('calorie-snap-2026-12-14.csv')
   })
+})
+
+describe('backup reminder', () => {
+  const day = (n: number) => new Date(2026, 0, 1 + n, 12)
+  it('comes after a month without a backup, and waits two weeks when asked', () => {
+    localStorage.clear()
+    expect(backupDue(29, day(0))).toBe(false)
+    expect(backupDue(30, day(0))).toBe(true)
+    remindLater(day(0))
+    expect([backupDue(30, day(13)), backupDue(30, day(14))]).toEqual([false, true])
+    noteBackup(day(20))
+    expect(daysSinceBackup(day(25))).toBe(5)
+    expect([backupDue(30, day(49)), backupDue(30, day(50))]).toEqual([false, true])
+  })
+})
+
+it('the spreadsheet says how each portion was measured', () => {
+  const portion = (fields: object) => entriesToCsv([migrateEntry({ name: 'X', createdAt: '2026-12-01T12:00:00Z', ...fields })]).split('\r\n')[1].split(',').pop()
+  expect([portion({ grams: 330, drink: true }), portion({ grams: 50 }), portion({ amount: '2 slices' }), portion({})]).toEqual(['330 ml', '50 g', '2 slices', ''])
 })

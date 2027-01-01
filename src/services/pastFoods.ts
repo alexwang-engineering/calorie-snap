@@ -7,6 +7,15 @@ export interface PastFood {
   count: number
 }
 
+/** Every entry whose name or brand contains all the words, newest first. */
+export function findEntries(entries: LogEntry[], query: string): LogEntry[] {
+  const words = norm(query).split(/\s+/).filter(Boolean)
+  if (!words.length) return []
+  return entries
+    .filter(e => { const hay = norm(`${e.name} ${e.brand ?? ''}`); return words.every(w => hay.includes(w)) })
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+}
+
 /** The last time a pack with this barcode was logged: known at once, and offline. */
 export function pastFoodByCode(entries: LogEntry[], code: string): LogEntry | undefined {
   return entries.filter(e => e.code && e.per100g && e.grams && sameBarcode(e.code, code))

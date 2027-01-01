@@ -28,29 +28,39 @@ const tools = [
 ]
 
 // ── The actual tool implementation (real API call) ───────────
-async function lookupFood(query) {
+const LOOKUP_TIMEOUT_MS = 8_000
+const NO_MATCH = 'No match found; estimate from general knowledge instead.'
+
+/** Never throws: when the database is slow or down the model estimates, and the rest of the meal still counts. */
+export async function lookupFood(query, fetchFn = fetch) {
   const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(
     query,
-  )}&search_simple=1&action=process&json=1&page_size=1`
+  )}&search_simple=1&action=process&json=1&page_size=5&fields=product_name,nutriments`
 
-  const res = await fetch(url, { headers: { 'User-Agent': 'CalorieSnap-MealParser/1.0' } })
-  if (!res.ok) {
-    return { found: false, query, error: `Open Food Facts request failed (${res.status})` }
+  let data
+  try {
+    const res = await fetchFn(url, {
+      headers: { 'User-Agent': 'CalorieSnap-MealParser/1.0' },
+      signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
+    })
+    if (!res.ok) return { found: false, query, error: `Open Food Facts request failed (${res.status})`, note: NO_MATCH }
+    data = await res.json()
+  } catch {
+    return { found: false, query, error: 'Open Food Facts did not answer', note: NO_MATCH }
   }
-  const data = await res.json()
-  const product = data.products?.[0]
 
-  if (!product) {
-    return { found: false, query, note: 'No match found; estimate from general knowledge instead.' }
-  }
+  // The first match often has no nutrition at all; energy may also be there only in kJ.
+  const kcal = n => n['energy-kcal_100g'] ?? (n['energy_100g'] === undefined ? null : Math.round(n['energy_100g'] / 4.184))
+  const product = data.products?.find(p => kcal(p.nutriments ?? {}) !== null)
+  if (!product) return { found: false, query, note: NO_MATCH }
 
-  const n = product.nutriments || {}
+  const n = product.nutriments
   return {
     found: true,
     query,
     product_name: product.product_name || query,
     per_100g: {
-      calories_kcal: n['energy-kcal_100g'] ?? null,
+      calories_kcal: kcal(n),
       protein_g: n['proteins_100g'] ?? null,
       carbs_g: n['carbohydrates_100g'] ?? null,
       fat_g: n['fat_100g'] ?? null,
@@ -168,17 +178,14 @@ export async function parseMeal(userText, systemPrompt = PROMPT_V1_BASELINE) {
       // Assistant's turn (including tool_use blocks) goes back into history.
       messages.push({ role: 'assistant', content: response.content })
 
-      const toolResults = []
-      for (const block of response.content) {
-        if (block.type === 'tool_use' && block.name === 'lookup_food') {
-          const result = await lookupFood(block.input.query)
-          toolResults.push({
-            type: 'tool_result',
-            tool_use_id: block.id,
-            content: JSON.stringify(result),
-          })
-        }
-      }
+      // Side by side: a meal of five foods should not wait for five lookups in a row.
+      const toolResults = await Promise.all(
+        response.content.filter(block => block.type === 'tool_use').map(async block => ({
+          type: 'tool_result',
+          tool_use_id: block.id,
+          content: JSON.stringify(await lookupFood(block.input.query)),
+        })),
+      )
       messages.push({ role: 'user', content: toolResults })
       continue // loop again so Claude can use the tool results
     }
