@@ -57,7 +57,8 @@ export default function App() {
   // undoIds: entries just added (undo removes them). restore: an entry just deleted (undo puts it back).
   const [toast, setToast] = useState<{ text: string; undoIds?: string[]; restore?: LogEntry } | null>(null)
 
-  useEffect(() => { saveEntries(entries) }, [entries])
+  const [saveFailed, setSaveFailed] = useState(false)
+  useEffect(() => { setSaveFailed(!saveEntries(entries)) }, [entries])
   useEffect(() => {
     if (!toast) return
     const id = setTimeout(() => setToast(null), 5000)
@@ -225,6 +226,13 @@ export default function App() {
           <button ref={goalsButton} type="button" className="chip" onClick={() => setEditingProfile(true)}>{profile ? t('目标') : t('设置目标')}</button>
         </div>
       </header>
+
+      {saveFailed ? (
+        <div className="save-failed" role="alert">
+          <p>{t('刚才的改动没能存下来，浏览器的存储空间可能满了。关掉页面前先下载一份备份。')}</p>
+          <button type="button" className="chip" onClick={() => downloadBackup(entries, profile)}>{t('下载备份')}</button>
+        </div>
+      ) : null}
 
       <main className="main" id="main">
         {tab === 'today' ? (
@@ -671,6 +679,10 @@ function download(name: string, type: string, body: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+function downloadBackup(entries: LogEntry[], profile: UserProfile | null) {
+  download(backupFileName('json'), 'application/json', JSON.stringify(buildBackup(entries, profile), null, 1))
+}
+
 function YourData({ entries, profile, onRestore }: { entries: LogEntry[]; profile: UserProfile | null; onRestore: (text: string) => void }) {
   const file = useRef<HTMLInputElement>(null)
   const days = new Set(entries.map(entryDay)).size
@@ -683,7 +695,7 @@ function YourData({ entries, profile, onRestore }: { entries: LogEntry[]; profil
       <p className="fine">{t('{n} 条记录，{days} 天', { n: entries.length, days })}</p>
       <div className="data-actions">
         <button type="button" className="chip" disabled={entries.length === 0 && !profile}
-          onClick={() => download(backupFileName('json'), 'application/json', JSON.stringify(buildBackup(entries, profile), null, 1))}>
+          onClick={() => downloadBackup(entries, profile)}>
           {t('下载备份')}
         </button>
         <button type="button" className="chip" disabled={entries.length === 0}

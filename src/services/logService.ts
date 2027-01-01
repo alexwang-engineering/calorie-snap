@@ -116,11 +116,13 @@ export function loadEntries(): LogEntry[] {
   }
 }
 
-export function saveEntries(entries: LogEntry[]): void {
+/** False when the browser refused (storage full, or blocked), so the screen can say so. */
+export function saveEntries(entries: LogEntry[]): boolean {
   try {
     localStorage.setItem(ENTRIES_KEY, JSON.stringify(entries))
+    return true
   } catch {
-    // Storage quota exceeded or private-mode restriction — fail silently
+    return false
   }
 }
 

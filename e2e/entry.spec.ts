@@ -54,3 +54,21 @@ test('a described meal is added together and undone together', async ({ page }) 
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click()
   await expect(eaten(page).getByText('Nothing logged yet.')).toBeVisible()
 })
+
+test('a change the browser cannot store is announced, with a backup to hand', async ({ page }) => {
+  await start(page)
+  await expect(page.getByText(/could not be saved/)).toBeHidden()
+  await page.evaluate(() => {
+    const set = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (key === 'calorie-snap-entries') throw new DOMException('full', 'QuotaExceededError')
+      set.call(this, key, value)
+    }
+  })
+  await fillByHand(page, { name: 'Pear', grams: '100', kcal: '57' })
+  await addIt(page)
+  const warning = page.getByRole('alert').filter({ hasText: 'could not be saved' })
+  await expect(warning).toBeVisible()
+  const [file] = await Promise.all([page.waitForEvent('download'), warning.getByRole('button', { name: 'Download backup' }).click()])
+  expect(file.suggestedFilename()).toMatch(/^calorie-snap-.*\.json$/)
+})
