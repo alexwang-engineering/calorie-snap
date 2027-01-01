@@ -749,10 +749,12 @@ function Manual({ onPick }: { onPick: (p: Pending) => void }) {
   )
 }
 
+// No `capture` on the input: with it, phones open the camera at once and never offer your photos.
 function Photo({ onPick }: { onPick: (p: Pending) => void }) {
   const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
   const analyse = async (file: File) => {
-    setMsg(t('正在估算食物和营养...'))
+    setMsg(t('正在估算食物和营养...')); setBusy(true)
     try {
       const response = await fetch(`${API_BASE}/api/analyze-food`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -766,11 +768,13 @@ function Photo({ onPick }: { onPick: (p: Pending) => void }) {
       onPick({ name: est.name, source: 'photo', amount: est.amount, fixed: { kcal: est.calories, protein: est.protein, carbs: est.carbs, fat: est.fat } })
     } catch {
       setMsg(t('暂时无法识别这张图片。你可以换一张照片，或者改用手动输入。'))
+    } finally {
+      setBusy(false)
     }
   }
   return (
     <div className="panel">
-      <label className="primary as-button">{t('拍一张或选一张照片')}<input type="file" accept="image/*" capture="environment" className="sr-only" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void analyse(f) }} /></label>
+      <label className="primary as-button" aria-disabled={busy}>{t('拍一张或选一张照片')}<input type="file" accept="image/*" disabled={busy} className="sr-only" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void analyse(f) }} /></label>
       <p className="fine">{t('AI 根据照片估算，结果是估计值，保存前可以看一下。')}</p>
       {msg ? <p className="fine" role="status">{msg}</p> : null}
     </div>

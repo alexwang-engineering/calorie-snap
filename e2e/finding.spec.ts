@@ -147,3 +147,21 @@ test('one slow database does not hold back the other', async ({ page }) => {
   await expect(names).toHaveText(['Cola', 'Cola, diet'])
   await expect(page.getByText('Searching…')).toBeHidden()
 })
+
+test('a photo can come from the camera or the library, one at a time', async ({ page }) => {
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => { answer = resolve })
+  await page.route('**/api/analyze-food', async (route) => {
+    await held
+    await route.fulfill({ json: { name: 'Pizza', amount: '2 slices', calories: 600, protein: 24, carbs: 70, fat: 22 } })
+  })
+  await start(page)
+  await nav(page, 'Add').click()
+  await page.getByRole('tab', { name: 'Photo' }).click()
+  const input = page.locator('input[type=file]')
+  await expect(input).not.toHaveAttribute('capture')
+  await input.setInputFiles({ name: 'p.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('x') })
+  await expect(input).toBeDisabled()
+  answer()
+  await expect(page.getByRole('dialog', { name: 'Pizza' })).toBeVisible()
+})

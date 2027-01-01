@@ -125,6 +125,7 @@
 .manual { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .check { display: flex; align-items: center; gap: 10px; font-weight: 600; min-height: 40px; }
 .check input { width: 20px; height: 20px; accent-color: var(--ink); }
+.as-button[aria-disabled=true] { opacity: .5; }
 .check--food { flex: 1; padding: 8px 0; }
 .check--food .kcal { margin-left: auto; }
 .check--food:has(input:not(:checked)) span { color: var(--muted); text-decoration: line-through; }
