@@ -1,6 +1,7 @@
 const { app, BrowserWindow, shell } = require('electron')
 const { spawn } = require('child_process')
 const path = require('path')
+const { isWebLink } = require('./links.cjs')
 
 const isDev = process.env.NODE_ENV === 'development'
 
@@ -47,12 +48,27 @@ function createWindow() {
   }
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url)
+    if (isWebLink(url)) void shell.openExternal(url)
     return { action: 'deny' }
+  })
+  // The window only ever shows the app. A reload is fine; any other page is not.
+  win.webContents.on('will-navigate', (event, url) => {
+    if (url.split('#')[0] !== win.webContents.getURL().split('#')[0]) event.preventDefault()
   })
 }
 
+// A second copy could not start its own AI server and would share the same log: show the first one instead.
+const isFirstCopy = app.requestSingleInstanceLock()
+if (!isFirstCopy) app.quit()
+app.on('second-instance', () => {
+  const [win] = BrowserWindow.getAllWindows()
+  if (!win) return
+  if (win.isMinimized()) win.restore()
+  win.focus()
+})
+
 app.whenReady().then(() => {
+  if (!isFirstCopy) return
   if (!isDev) startProxy()
   createWindow()
   app.on('activate', () => {

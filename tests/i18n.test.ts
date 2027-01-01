@@ -9,6 +9,7 @@ const SOURCES = [
   'src/ui/FoodSheet.tsx',
   'src/ui/Month.tsx',
   'src/ui/meals.ts',
+  'src/ui/MealPicker.tsx',
   'src/services/dayText.ts',
   'src/ui/Crash.tsx',
   'src/ui/manualEntry.ts',
@@ -33,6 +34,12 @@ describe('i18n', () => {
     expect(missing).toEqual([])
   })
 
+  it('has no translation that nothing uses', () => {
+    const used = usedKeys()
+    const source = SOURCES.map(file => readFileSync(file, 'utf8')).join('')
+    expect(ENGLISH_KEYS.filter(key => !used.includes(key) && !source.includes(key))).toEqual([])
+  })
+
   it('leaves no untranslated Chinese text in the interface source', () => {
     for (const file of SOURCES) {
       const leftovers = readFileSync(file, 'utf8')
@@ -48,8 +55,8 @@ describe('i18n', () => {
 
   it('fills in placeholders', () => {
     // Node has no Chinese browser language, so tests run in English.
-    expect(t('还差 {n}g', { n: 12 })).toBe('12g to go')
-    expect(t('全部添加到{meal}（{n} 项）', { meal: 'Lunch', n: 3 })).toBe('Add all 3 to Lunch')
+    expect(t('记过 {n} 次', { n: 12 })).toBe('logged 12 times')
+    expect(t('已把 {n} 样加到今天的{meal}', { meal: 'Lunch', n: 3 })).toBe("Added 3 foods to today's Lunch")
   })
 
   it('falls back to the original text when there is no translation', () => {

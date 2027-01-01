@@ -589,7 +589,9 @@ function Search({ onPick, entries }: { onPick: (p: Pending) => void; entries: Lo
     const id = ++latest.current
     if (!query.trim()) { setState({ loading: false, items: [], failed: [], done: false }); return }
     setState(s => ({ ...s, loading: true }))
-    const result = await searchFoodsCached(query)
+    const result = await searchFoodsCached(query, items => {
+      if (id === latest.current) setState({ loading: true, items, failed: [], done: false })
+    })
     if (id !== latest.current) return
     setState({ loading: false, items: result.items, failed: result.failed, done: true })
   }, [])
@@ -747,10 +749,12 @@ function Manual({ onPick }: { onPick: (p: Pending) => void }) {
   )
 }
 
+// No `capture` on the input: with it, phones open the camera at once and never offer your photos.
 function Photo({ onPick }: { onPick: (p: Pending) => void }) {
   const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
   const analyse = async (file: File) => {
-    setMsg(t('正在估算食物和营养...'))
+    setMsg(t('正在估算食物和营养...')); setBusy(true)
     try {
       const response = await fetch(`${API_BASE}/api/analyze-food`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -764,11 +768,13 @@ function Photo({ onPick }: { onPick: (p: Pending) => void }) {
       onPick({ name: est.name, source: 'photo', amount: est.amount, fixed: { kcal: est.calories, protein: est.protein, carbs: est.carbs, fat: est.fat } })
     } catch {
       setMsg(t('暂时无法识别这张图片。你可以换一张照片，或者改用手动输入。'))
+    } finally {
+      setBusy(false)
     }
   }
   return (
     <div className="panel">
-      <label className="primary as-button">{t('拍一张或选一张照片')}<input type="file" accept="image/*" capture="environment" className="sr-only" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void analyse(f) }} /></label>
+      <label className="primary as-button" aria-disabled={busy}>{t('拍一张或选一张照片')}<input type="file" accept="image/*" disabled={busy} className="sr-only" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void analyse(f) }} /></label>
       <p className="fine">{t('AI 根据照片估算，结果是估计值，保存前可以看一下。')}</p>
       {msg ? <p className="fine" role="status">{msg}</p> : null}
     </div>
@@ -778,27 +784,43 @@ function Photo({ onPick }: { onPick: (p: Pending) => void }) {
 function Describe({ onAddAll }: { onAddAll: (foods: Pending[]) => void }) {
   const [text, setText] = useState('')
   const [items, setItems] = useState<ParsedMealItem[]>([])
+  const [dropped, setDropped] = useState<ReadonlySet<number>>(new Set())
+  const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+  const chosen = items.filter((_, i) => !dropped.has(i))
   const parse = async () => {
-    if (!text.trim()) return
-    setMsg(t('正在拆分…')); setItems([])
+    if (!text.trim() || busy) return
+    setMsg(t('正在拆分…')); setItems([]); setDropped(new Set()); setBusy(true)
     try {
       const response = await fetch(`${API_BASE}/api/parse-meal`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })
       if (!response.ok) throw new Error(String(response.status))
       const data = await response.json() as { items?: ParsedMealItem[] }
       if (!data.items?.length) { setMsg(t('没有识别出食物。试试更具体的描述，例如"两个鸡蛋和一片吐司"。')); return }
       setItems(data.items); setMsg('')
-    } catch { setMsg(t('解析失败，请稍后再试，或改用其他录入方式。')) }
+    } catch { setMsg(t('解析失败，请稍后再试，或改用其他录入方式。')) } finally { setBusy(false) }
   }
   return (
     <div className="panel">
-      <label className="field field--wide"><span>{t('用一句话说你吃了什么')}</span><textarea rows={2} value={text} onChange={e => setText(e.target.value)} /></label>
-      <button type="button" className="primary" onClick={() => void parse()}>{t('拆分成食物')}</button>
+      <label className="field field--wide"><span>{t('用一句话说你吃了什么')}</span><textarea rows={2} maxLength={2000} value={text} onChange={e => setText(e.target.value)} /></label>
+      <button type="button" className="primary" disabled={busy || !text.trim()} onClick={() => void parse()}>{t('拆分成食物')}</button>
       {msg ? <p className="fine" role="status">{msg}</p> : null}
       {items.length ? (
         <>
-          <ul className="results">{items.map((it, i) => <li key={i}><span><b>{it.name}</b><small>{it.quantity_description}</small></span><span className="kcal">{Math.round(it.calories)}</span></li>)}</ul>
-          <button type="button" className="primary" onClick={() => onAddAll(items.map(it => ({ name: it.name, source: 'photo', amount: it.quantity_description, fixed: { kcal: it.calories, protein: it.protein_g, carbs: it.carbs_g, fat: it.fat_g } })))}>{t('全部加上')}</button>
+          <ul className="results">{items.map((it, i) => (
+            <li key={i}>
+              <label className="check check--food">
+                <input type="checkbox" checked={!dropped.has(i)} onChange={() => setDropped(old => {
+                  const next = new Set(old)
+                  if (!next.delete(i)) next.add(i)
+                  return next
+                })} />
+                <span><b>{it.name}</b><small>{it.quantity_description}</small></span>
+                <span className="kcal">{Math.round(it.calories)} kcal</span>
+              </label>
+            </li>
+          ))}</ul>
+          <p className="fine">{t('不对的去掉勾，只加上勾着的。')}</p>
+          <button type="button" className="primary" disabled={chosen.length === 0} onClick={() => onAddAll(chosen.map(it => ({ name: it.name, source: 'photo', amount: it.quantity_description, fixed: { kcal: it.calories, protein: it.protein_g, carbs: it.carbs_g, fat: it.fat_g } })))}>{chosen.length === items.length ? t('全部加上') : t('加上勾着的 {n} 样', { n: chosen.length })}</button>
         </>
       ) : null}
     </div>

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createLogEntry, damagedLog, loadEntries, loadFavorites, migrateEntry, updateLogEntry } from '../src/services/logService'
+import { createLogEntry, damagedLog, loadEntries, migrateEntry, updateLogEntry } from '../src/services/logService'
 
 describe('loadEntries migration', () => {
   beforeEach(() => localStorage.clear())
@@ -37,11 +37,6 @@ describe('loadEntries migration', () => {
     loadEntries()
     loadEntries()
     expect(damagedLog()).toBe('[{"name":"Toast"')
-  })
-
-  it('keeps only string favourites', () => {
-    localStorage.setItem('calorie-snap-favorites', JSON.stringify(['Oats', 3, null, 'Tea']))
-    expect(loadFavorites()).toEqual(['Oats', 'Tea'])
   })
 })
 

@@ -36,3 +36,20 @@ test('a goal set by hand is used and remembered', async ({ page }) => {
   await page.getByRole('button', { name: 'Goal', exact: true }).click()
   await expect(own).toHaveValue('1750')
 })
+
+test('height and weight can be typed in feet and stone', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('spinbutton', { name: 'Age' }).fill('30')
+  await page.getByRole('button', { name: 'ft and st' }).click()
+  for (const [name, value] of [['Height: feet', '5'], ['Height: inches', '5'], ['Weight: stone', '10'], ['Weight: pounds', '5']]) {
+    await page.getByRole('spinbutton', { name }).fill(value)
+  }
+  await page.getByRole('button', { name: 'cm and kg' }).click()
+  await expect(page.getByRole('spinbutton', { name: 'Height (cm)' })).toHaveValue('165.1')
+  await expect(page.getByRole('spinbutton', { name: 'Weight (kg)' })).toHaveValue('65.8')
+  await page.getByRole('button', { name: 'Start' }).click()
+  await page.getByRole('button', { name: 'Goal', exact: true }).click()
+  await page.getByRole('button', { name: 'ft and st' }).click()
+  await expect(page.getByRole('spinbutton', { name: 'Weight: stone' })).toHaveValue('10')
+  await expect(page.getByRole('spinbutton', { name: 'Weight: pounds' })).toHaveValue('5')
+})

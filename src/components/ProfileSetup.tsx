@@ -13,6 +13,7 @@ import {
 } from '../services/profileService'
 import { t } from '../i18n'
 import { useBackCloses, useDialogFocus } from '../ui/dialogFocus'
+import { cmToFeet, feetToCm, kgToStone, stoneToKg } from '../domain/units'
 
 type ProfileSetupProps = {
   // null = first run (onboarding, not dismissible); existing profile = editing
@@ -34,6 +35,14 @@ const isNativePlatform = Boolean(
   (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.(),
 )
 
+const UNITS_KEY = 'cs_units'
+type Body = Record<'ft' | 'inch' | 'st' | 'lb', string>
+function inFeetAndStone(heightCm: string, weightKg: string): Body {
+  const h = Number(heightCm) > 0 ? cmToFeet(Number(heightCm)) : null
+  const w = Number(weightKg) > 0 ? kgToStone(Number(weightKg)) : null
+  return { ft: h ? String(h.ft) : '', inch: h ? String(h.inch) : '', st: w ? String(w.st) : '', lb: w ? String(w.lb) : '' }
+}
+
 export function ProfileSetup({ profile, onSave, onCancel, onSkip }: ProfileSetupProps) {
   const isFirstRun = profile === null
   const dialog = useRef<HTMLDivElement>(null)
@@ -53,10 +62,25 @@ export function ProfileSetup({ profile, onSave, onCancel, onSkip }: ProfileSetup
   const [age, setAge]           = useState(profile ? String(profile.age) : '')
   const [heightCm, setHeightCm] = useState(profile ? String(profile.heightCm) : '')
   const [weightKg, setWeightKg] = useState(profile ? String(profile.weightKg) : '')
+  const [imperial, setImperial] = useState(() => localStorage.getItem(UNITS_KEY) === 'imperial')
+  const [body, setBody]         = useState(() => inFeetAndStone(heightCm, weightKg))
   const [activity, setActivity] = useState<ActivityLevel>(profile?.activity ?? 'light')
   const [goal, setGoal]         = useState<GoalType>(profile?.goal ?? 'maintain')
   const [ownKcal, setOwnKcal]   = useState(profile?.ownKcal ? String(profile.ownKcal) : '')
   const [apiBase, setApiBase]   = useState(() => localStorage.getItem('cs_api_base') ?? '')
+
+  const pickImperial = (on: boolean) => {
+    if (on) setBody(inFeetAndStone(heightCm, weightKg))
+    setImperial(on)
+    try { localStorage.setItem(UNITS_KEY, on ? 'imperial' : 'metric') } catch { /* asked again next time */ }
+  }
+  // cm and kg stay the one truth; feet and stone are only another way to type them.
+  const setBodyPart = (key: keyof Body, value: string) => {
+    const next = { ...body, [key]: value }
+    setBody(next)
+    if (key === 'ft' || key === 'inch') setHeightCm(next.ft ? String(feetToCm(Number(next.ft), Number(next.inch))) : '')
+    else setWeightKg(next.st ? String(stoneToKg(Number(next.st), Number(next.lb))) : '')
+  }
 
   const parsed = useMemo(() => {
     const ageNum    = Number(age)
@@ -157,22 +181,38 @@ export function ProfileSetup({ profile, onSave, onCancel, onSkip }: ProfileSetup
           </label>
         </div>
 
-        <div className="profile-field-row">
-          <label className="profile-field">
-            {t('身高 (cm)')}
-            <input
-              type="number" inputMode="decimal" min={100} max={250} required
-              value={heightCm} onChange={e => setHeightCm(e.target.value)} placeholder="175"
-            />
-          </label>
-          <label className="profile-field">
-            {t('体重 (kg)')}
-            <input
-              type="number" inputMode="decimal" min={25} max={300} step="0.1" required
-              value={weightKg} onChange={e => setWeightKg(e.target.value)} placeholder="65"
-            />
-          </label>
+        <div className="profile-segment profile-units" role="group" aria-label={t('单位')}>
+          <button type="button" aria-pressed={!imperial} className={imperial ? '' : 'segment--active'} onClick={() => pickImperial(false)}>{t('厘米和公斤')}</button>
+          <button type="button" aria-pressed={imperial} className={imperial ? 'segment--active' : ''} onClick={() => pickImperial(true)}>{t('英尺和英石')}</button>
         </div>
+        {imperial ? (
+          <div className="profile-field-row">
+            {([['ft', t('身高：英尺'), 8], ['inch', t('身高：英寸'), 11], ['st', t('体重：英石'), 47], ['lb', t('体重：磅'), 13]] as const).map(([key, label, max]) => (
+              <label key={key} className="profile-field">
+                {label}
+                <input type="number" inputMode="numeric" min={0} max={max} required={key === 'ft' || key === 'st'}
+                  value={body[key]} onChange={e => setBodyPart(key, e.target.value)} />
+              </label>
+            ))}
+          </div>
+        ) : (
+          <div className="profile-field-row">
+            <label className="profile-field">
+              {t('身高 (cm)')}
+              <input
+                type="number" inputMode="decimal" min={100} max={250} step="0.1" required
+                value={heightCm} onChange={e => setHeightCm(e.target.value)} placeholder="175"
+              />
+            </label>
+            <label className="profile-field">
+              {t('体重 (kg)')}
+              <input
+                type="number" inputMode="decimal" min={25} max={300} step="0.1" required
+                value={weightKg} onChange={e => setWeightKg(e.target.value)} placeholder="65"
+              />
+            </label>
+          </div>
+        )}
 
         <div className="profile-field">
           <span className="profile-field-label">{t('日常活动量')}</span>
@@ -245,7 +285,7 @@ export function ProfileSetup({ profile, onSave, onCancel, onSkip }: ProfileSetup
           </div>
         )}
 
-        {parsed.bodyOk ? null : <p className="profile-hint">{t('填好年龄（10 到 100）、身高（100 到 250 cm）和体重（25 到 300 kg）就能算出目标。')}</p>}
+        {parsed.bodyOk ? null : <p className="profile-hint">{imperial ? t('填好年龄（10 到 100）、身高和体重就能算出目标。') : t('填好年龄（10 到 100）、身高（100 到 250 cm）和体重（25 到 300 kg）就能算出目标。')}</p>}
 
         <div className="profile-modal-actions">
           {!isFirstRun && onCancel && (

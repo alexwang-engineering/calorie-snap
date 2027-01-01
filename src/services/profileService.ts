@@ -121,12 +121,3 @@ export function saveProfile(
   }
   return profile
 }
-
-// ── Greeting helper ──────────────────────────────────────────
-
-export function greetingForNow(name: string): string {
-  const hour = new Date().getHours()
-  const timeGreeting =
-    hour < 5 ? t('夜深了') : hour < 11 ? t('早上好') : hour < 14 ? t('中午好') : hour < 18 ? t('下午好') : t('晚上好')
-  return name ? `${timeGreeting}${t('，')}${name}` : timeGreeting
-}

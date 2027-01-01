@@ -126,7 +126,8 @@ export interface SearchResult {
   failed: Array<'openfoodfacts' | 'usda'>
 }
 
-export async function searchFoods(query: string, fetchFn: Fetch = fetch): Promise<SearchResult> {
+/** `onPart` hears what has been found so far, so one slow database does not hold back the other. */
+export async function searchFoods(query: string, fetchFn: Fetch = fetch, onPart?: (items: FoodItem[]) => void): Promise<SearchResult> {
   const q = query.trim()
   if (!q) return { items: [], failed: [] }
   const off = fetchFn(
@@ -146,23 +147,21 @@ export async function searchFoods(query: string, fetchFn: Fetch = fetch): Promis
     const data = (await r.json()) as { foods?: UsdaFood[] }
     return (data.foods ?? []).map(usdaToFood).filter((x): x is FoodItem => x !== null)
   })
-  const [a, b] = await Promise.allSettled([off, usda])
   const failed: SearchResult['failed'] = []
   const items: FoodItem[] = []
-  if (a.status === 'fulfilled') items.push(...a.value)
-  else failed.push('openfoodfacts')
-  if (b.status === 'fulfilled') items.push(...b.value)
-  else failed.push('usda')
   const seen = new Set<string>()
-  return {
-    failed,
-    items: items.filter(item => {
+  // In the order they answer, so nothing moves under your finger when the second one arrives.
+  const take = (source: SearchResult['failed'][number], answer: Promise<FoodItem[]>) => answer.then(found => {
+    for (const item of found) {
       const key = `${item.brand ?? ''}|${item.name}`.toLowerCase()
-      if (seen.has(key)) return false
+      if (seen.has(key)) continue
       seen.add(key)
-      return true
-    }),
-  }
+      items.push(item)
+    }
+    if (items.length) onPart?.([...items])
+  }, () => { failed.push(source) })
+  await Promise.all([take('openfoodfacts', off), take('usda', usda)])
+  return { failed, items }
 }
 
 export async function lookupBarcode(code: string, fetchFn: Fetch = fetch): Promise<FoodItem | null> {
@@ -176,19 +175,21 @@ export async function lookupBarcode(code: string, fetchFn: Fetch = fetch): Promi
   return data.product ? offProductToFood(data.product, code) : null
 }
 
+type Search = (query: string, onPart?: (items: FoodItem[]) => void) => Promise<SearchResult>
+
 /**
  * Remembers complete answers for this session, so typing the same word again
  * (or deleting back to it) does not spend another request. That matters for
  * USDA, which the web page calls with the rate-limited DEMO_KEY. Answers where
  * a source failed are not kept, so a retry can still succeed.
  */
-export function makeCachedSearch(search: (query: string) => Promise<SearchResult> = searchFoods, limit = 40) {
+export function makeCachedSearch(search: Search = (query, onPart) => searchFoods(query, fetch, onPart), limit = 40): Search {
   const cache = new Map<string, SearchResult>()
-  return async (query: string): Promise<SearchResult> => {
+  return async (query, onPart) => {
     const key = query.trim().toLowerCase()
     const hit = cache.get(key)
     if (hit) return hit
-    const result = await search(query)
+    const result = await search(query, onPart)
     if (key && result.failed.length === 0) {
       cache.set(key, result)
       if (cache.size > limit) cache.delete(cache.keys().next().value as string)
