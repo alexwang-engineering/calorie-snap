@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent } from 'react'
 import './App.css'
 import { DATE_LOCALE, LANG, switchLang, t } from './i18n'
 import { createLogEntry, loadEntries, saveEntries, updateLogEntry, damagedLog, ENTRIES_KEY } from './services/logService'
@@ -441,10 +441,12 @@ function UsualTile({ entry, colour, onHold, onTap }: { entry: LogEntry; colour: 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const held = useRef(false)
   const [pressing, setPressing] = useState(false)
-  const start = () => {
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
+  const start = (e: PointerEvent) => {
+    if (e.button !== 0) return // a right click is not a hold
     held.current = false
     setPressing(true)
-    timer.current = setTimeout(() => { held.current = true; setPressing(false); onHold() }, 500)
+    timer.current = setTimeout(() => { held.current = true; setPressing(false); navigator.vibrate?.(30); onHold() }, 500)
   }
   const end = () => { if (timer.current) clearTimeout(timer.current); setPressing(false) }
   return (
@@ -452,6 +454,8 @@ function UsualTile({ entry, colour, onHold, onTap }: { entry: LogEntry; colour: 
       type="button"
       className={`tile tile--${colour}` + (pressing ? ' is-pressing' : '')}
       onPointerDown={start} onPointerUp={end} onPointerLeave={end} onPointerCancel={end}
+      // A long press would also open the phone's own menu over the tile.
+      onContextMenu={e => e.preventDefault()}
       onClick={() => { if (!held.current) onTap() }}
       onKeyDown={e => { if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); onHold() } }}
     >

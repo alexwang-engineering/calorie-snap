@@ -63,3 +63,16 @@ test('usual foods follow the meal that is chosen', async ({ page }) => {
   await usual.getByRole('radio', { name: 'Dinner' }).click()
   await expect(usual.locator('.tile').first()).toContainText('Curry')
 })
+
+test('holding a usual food logs it once; a right click does not', async ({ page }) => {
+  await start(page)
+  await fillByHand(page, { name: 'Apple', grams: '100', kcal: '52' })
+  await addIt(page)
+  const tile = page.locator('.tile').first()
+  const logged = eaten(page).getByRole('button', { name: /^Apple/ })
+  await tile.click({ button: 'right', delay: 800 })
+  await expect(logged).toHaveCount(1)
+  await tile.click({ delay: 800 })
+  await expect(logged).toHaveCount(2)
+  await expect(page.getByRole('dialog')).toBeHidden()
+})
