@@ -154,7 +154,7 @@ export function Month({ kcalByDay, totalsByDay, goal, today, earliest, renderDay
                       <tr key={m.month}>
                         <th scope="row"><button type="button" className="months__open" aria-current={m.month === shown ? 'true' : undefined} onClick={() => open(m.month)}>{monthName(m.month)}</button></th>
                         <td>{m.days}</td>
-                        <td>{m.avg.toLocaleString(DATE_LOCALE, { maximumFractionDigits: 1 })} g{m.incomplete ? <><span aria-hidden="true" title={t('有 {n} 天缺数据，可能偏低', { n: m.incomplete })}> *</span><span className="sr-only">{' ' + t('有 {n} 天缺数据，可能偏低', { n: m.incomplete })}</span></> : null}</td>
+                        <td>{m.avg.toLocaleString(DATE_LOCALE, { maximumFractionDigits: 1 })} g{m.incomplete ? <><span aria-hidden="true" title={lowNote(m.incomplete)}> *</span><span className="sr-only">{' ' + lowNote(m.incomplete)}</span></> : null}</td>
                         <td>{Math.round((m.avg / REFERENCE_INTAKE[shownNutrient]) * 100)}%</td>
                       </tr>
                     ))}
@@ -190,7 +190,7 @@ function YearStrip({ kcalByDay, goal, today, onOpen }: {
   const count = { near: 0, over: 0, under: 0 }
   for (const [key, kcal] of kcalByDay) if (key >= first && key < today) count[dayStatus(kcal, goal)]++
   const logged = count.near + count.over + count.under
-  const label = t('过去一年：记录了 {days} 天，{near} 天接近目标，{over} 天超出，{under} 天偏少。', { days: logged, near: count.near, over: count.over, under: count.under })
+  const label = t('过去一年：记录天数 {days}，{near} 天接近目标，{over} 天超出，{under} 天偏少。', { days: logged, near: count.near, over: count.over, under: count.under })
   // Every other month gets a label over its first column (a phone has about
   // seven pixels a week, too narrow for twelve names); none at the right edge.
   const labels = cols.map((col, i) => {
@@ -218,4 +218,8 @@ function YearStrip({ kcalByDay, goal, today, onOpen }: {
       <p className="fine" aria-hidden="true">{label}</p>
     </div>
   )
+}
+
+function lowNote(n: number) {
+  return n === 1 ? t('有 1 天缺数据，可能偏低') : t('有 {n} 天缺数据，可能偏低', { n })
 }

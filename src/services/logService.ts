@@ -1,7 +1,6 @@
 import type { EntrySource, LogEntry, MealType } from '../types'
 
 export const ENTRIES_KEY =  'calorie-snap-entries'
-const FAVORITES_KEY = 'calorie-snap-favorites'
 const DAMAGED_KEY   = 'calorie-snap-entries-damaged'
 
 // ── Source migration ─────────────────────────────────────────
@@ -44,8 +43,9 @@ export function migrateEntry(raw: Record<string, unknown>): LogEntry {
     : undefined
 
   // Date: prefer explicit date field, fall back to slicing createdAt
-  const createdAt = typeof raw.createdAt === 'string' && raw.createdAt
-    ? raw.createdAt
+  const readable = (v: unknown): v is string => typeof v === 'string' && !Number.isNaN(Date.parse(v))
+  const createdAt = readable(raw.createdAt) ? raw.createdAt
+    : readable(raw.date) ? new Date(`${raw.date.slice(0, 10)}T12:00`).toISOString()
     : new Date().toISOString()
   const date = typeof raw.date === 'string' && raw.date
     ? raw.date
@@ -155,26 +155,8 @@ export function saveEntries(entries: LogEntry[]): boolean {
   }
 }
 
-export function loadFavorites(): string[] {
-  try {
-    const raw = localStorage.getItem(FAVORITES_KEY)
-    if (!raw) return []
-    const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed.filter((f): f is string => typeof f === 'string') : []
-  } catch {
-    return []
-  }
-}
-
-export function saveFavorites(favorites: string[]): void {
-  try {
-    localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites))
-  } catch {}
-}
-
 /**
  * Create a brand-new LogEntry ready to persist.
- * Called from FoodConfirmation after the user clicks "Confirm".
  */
 export function createLogEntry(
   fields: Omit<LogEntry, 'id' | 'createdAt' | 'updatedAt'>,

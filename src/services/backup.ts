@@ -80,7 +80,35 @@ export function mergeEntries(current: LogEntry[], incoming: LogEntry[]): { entri
   return { entries, added: fresh.length }
 }
 
-const CSV_COLUMNS = ['date', 'time', 'meal', 'name', 'brand', 'grams', 'kcal', 'protein_g', 'carbs_g', 'fat_g', 'sat_fat_g', 'sugars_g', 'salt_g', 'source'] as const
+const LAST_BACKUP_KEY = 'cs_last_backup'
+const LATER_KEY = 'cs_backup_later'
+const DAY_MS = 86_400_000
+
+const storedTime = (key: string): number | null => {
+  const time = Date.parse(localStorage.getItem(key) ?? '')
+  return Number.isNaN(time) ? null : time
+}
+const storeTime = (key: string, now: Date) => {
+  try { localStorage.setItem(key, now.toISOString()) } catch { /* only a reminder is lost */ }
+}
+
+export const noteBackup = (now = new Date()) => storeTime(LAST_BACKUP_KEY, now)
+export const remindLater = (now = new Date()) => storeTime(LATER_KEY, now)
+
+/** Whole days since the last backup, or null if there has been none. */
+export function daysSinceBackup(now = new Date()): number | null {
+  const last = storedTime(LAST_BACKUP_KEY)
+  return last === null ? null : Math.max(0, Math.floor((now.getTime() - last) / DAY_MS))
+}
+
+/** A log worth losing sleep over (30 entries), no backup for 30 days, and no "later" in the last 14. */
+export function backupDue(entryCount: number, now = new Date()): boolean {
+  const days = daysSinceBackup(now)
+  const later = storedTime(LATER_KEY)
+  return entryCount >= 30 && (days === null || days >= 30) && (later === null || now.getTime() - later >= 14 * DAY_MS)
+}
+
+const CSV_COLUMNS = ['date', 'time', 'meal', 'name', 'brand', 'grams', 'kcal', 'protein_g', 'carbs_g', 'fat_g', 'sat_fat_g', 'sugars_g', 'salt_g', 'source', 'portion'] as const
 
 function csvCell(value: string | number | undefined): string {
   if (value === undefined) return ''
@@ -101,7 +129,7 @@ export function entriesToCsv(entries: LogEntry[]): string {
       const d = new Date(e.createdAt)
       const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
       const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`
-      return [date, time, e.meal, e.name, e.brand, e.grams, Math.round(e.calories), e.protein, e.carbs, e.fat, e.sat, e.sugars, e.salt, e.source]
+      return [date, time, e.meal, e.name, e.brand, e.grams, Math.round(e.calories), e.protein, e.carbs, e.fat, e.sat, e.sugars, e.salt, e.source, e.grams ? `${e.grams} ${e.drink ? 'ml' : 'g'}` : e.amount]
         .map(csvCell)
         .join(',')
     })

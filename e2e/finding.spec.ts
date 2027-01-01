@@ -128,3 +128,40 @@ test('a photo without food says so instead of logging nothing', async ({ page })
   await expect(page.getByText('No food was recognised in this photo.')).toBeVisible()
   await expect(page.getByRole('dialog')).toBeHidden()
 })
+
+test('one slow database does not hold back the other', async ({ page }) => {
+  await stubOff(page, [food('Cola')])
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => { answer = resolve })
+  await page.route(/nal\.usda\.gov/, async (route) => {
+    await held
+    await route.fulfill({ json: { foods: [{ description: 'Cola, diet', foodNutrients: [{ nutrientName: 'Energy', unitName: 'KCAL', value: 2 }] }] } })
+  })
+  await start(page)
+  await nav(page, 'Add').click()
+  await page.getByRole('searchbox').fill('cola')
+  const names = page.locator('.results b')
+  await expect(names).toHaveText(['Cola'])
+  await expect(page.getByText('Searching…')).toBeVisible()
+  answer()
+  await expect(names).toHaveText(['Cola', 'Cola, diet'])
+  await expect(page.getByText('Searching…')).toBeHidden()
+})
+
+test('a photo can come from the camera or the library, one at a time', async ({ page }) => {
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => { answer = resolve })
+  await page.route('**/api/analyze-food', async (route) => {
+    await held
+    await route.fulfill({ json: { name: 'Pizza', amount: '2 slices', calories: 600, protein: 24, carbs: 70, fat: 22 } })
+  })
+  await start(page)
+  await nav(page, 'Add').click()
+  await page.getByRole('tab', { name: 'Photo' }).click()
+  const input = page.locator('input[type=file]')
+  await expect(input).not.toHaveAttribute('capture')
+  await input.setInputFiles({ name: 'p.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('x') })
+  await expect(input).toBeDisabled()
+  answer()
+  await expect(page.getByRole('dialog', { name: 'Pizza' })).toBeVisible()
+})

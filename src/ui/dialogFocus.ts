@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
 
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
 
@@ -52,4 +52,20 @@ export function radioKeyTarget(key: string, current: number, count: number): num
     case 'End': return count - 1
     default: return null
   }
+}
+
+type Watcher = { onclose: (() => void) | null; destroy: () => void }
+
+/** Android's Back button or gesture closes the dialog instead of leaving the app (browsers with CloseWatcher). */
+export function useBackCloses(onClose: (() => void) | undefined) {
+  const close = useRef(onClose)
+  useEffect(() => { close.current = onClose }, [onClose])
+  const canClose = onClose !== undefined
+  useEffect(() => {
+    const CloseWatcher = (window as { CloseWatcher?: new () => Watcher }).CloseWatcher
+    if (!canClose || !CloseWatcher) return
+    const watcher = new CloseWatcher()
+    watcher.onclose = () => close.current?.()
+    return () => watcher.destroy()
+  }, [canClose])
 }

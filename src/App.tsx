@@ -1,20 +1,23 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent, type ReactNode } from 'react'
 import './App.css'
 import { DATE_LOCALE, LANG, switchLang, t } from './i18n'
 import { createLogEntry, loadEntries, saveEntries, updateLogEntry, damagedLog, ENTRIES_KEY } from './services/logService'
-import { backupFileName, buildBackup, entriesToCsv, mergeEntries, parseBackup } from './services/backup'
+import { dayText } from './services/dayText'
+import { download, downloadBackup } from './services/download'
+import { backupDue, backupFileName, daysSinceBackup, entriesToCsv, mergeEntries, parseBackup, remindLater } from './services/backup'
 import { PROFILE_KEY, computeGoals, loadProfile, saveProfile, type UserProfile } from './services/profileService'
 import { lookupBarcode, makeCachedSearch, type FoodItem } from './services/foodData'
 import { barcodeProblem, cleanBarcode } from './domain/barcode'
 import { preparePhoto } from './services/photo'
 import { createDetector, type Detector } from './services/barcodeScanner'
-import { matchPastFoods, pastFoodByCode } from './services/pastFoods'
+import { findEntries, matchPastFoods, pastFoodByCode } from './services/pastFoods'
 import { REFERENCE_INTAKE, totals, type Nutrients } from './domain/nutrition'
-import { DEFAULT_GOALS, type LogEntry, type MealType } from './types'
+import { DEFAULT_GOALS, type LogEntry, type MacroGoals, type MealType } from './types'
 import { ProfileSetup } from './components/ProfileSetup'
 import { FoodLabel, LevelDots } from './ui/Label'
-import { FoodSheet } from './ui/FoodSheet'
+import { FoodSheet, type SavedFood } from './ui/FoodSheet'
 import { MANUAL_FIELDS, readManual } from './ui/manualEntry'
+import { radioKeyTarget } from './ui/dialogFocus'
 import { MealPicker } from './ui/MealPicker'
 import { MEALS, type Pending } from './ui/meals'
 import { Month } from './ui/Month'
@@ -62,17 +65,22 @@ export default function App() {
   const mealPickedAt = useRef(0)
   const setMeal = useCallback((m: MealType) => { mealPickedAt.current = Date.now(); setMealState(m) }, [])
   const [pending, setPending] = useState<Pending | null>(null)
+  const [remind, setRemind] = useState(() => backupDue(entries.length))
   const [editing, setEditing] = useState<{ entry: LogEntry; meal: MealType } | null>(null)
   // undoIds: entries just added (undo removes them). restore: an entry just deleted (undo puts it back).
   const [toast, setToast] = useState<{ text: string; undoIds?: string[]; restore?: LogEntry } | null>(null)
 
   const [saveFailed, setSaveFailed] = useState(false)
   useEffect(() => { setSaveFailed(!saveEntries(entries)) }, [entries])
+  // A message with Undo stays a little longer, and waits while you point at it or focus it.
+  const [toastHeld, setToastHeld] = useState(false)
+  // Pressing Undo removes the focused button without a blur, so each message starts unheld.
+  useEffect(() => { setToastHeld(false) }, [toast])
   useEffect(() => {
-    if (!toast) return
-    const id = setTimeout(() => setToast(null), 5000)
+    if (!toast || toastHeld) return
+    const id = setTimeout(() => setToast(null), toast.undoIds || toast.restore ? 8000 : 5000)
     return () => clearTimeout(id)
-  }, [toast])
+  }, [toast, toastHeld])
 
   // The app open in a second tab or window: take over what it saved, or the next
   // change made here would write an older log over it.
@@ -110,8 +118,14 @@ export default function App() {
     }
   }, [])
 
-  const goal = profile ? computeGoals(profile).calories : DEFAULT_GOALS.calories
+  const goals = profile ? computeGoals(profile) : DEFAULT_GOALS
+  const goal = goals.calories
   const todayEntries = useMemo(() => entries.filter(e => entryDay(e) === today), [entries, today])
+  const yesterdayEntries = useMemo(() => {
+    const d = new Date(`${today}T12:00`)
+    d.setDate(d.getDate() - 1)
+    return entries.filter(e => entryDay(e) === localKey(d))
+  }, [entries, today])
   const kcalByDay = useMemo(() => {
     const m = new Map<string, number>()
     for (const e of entries) m.set(entryDay(e), (m.get(entryDay(e)) ?? 0) + e.calories)
@@ -127,15 +141,20 @@ export default function App() {
   const day = useMemo(() => totals(todayEntries.map(asNutrients)), [todayEntries])
 
   const usual = useMemo(() => {
-    const counts = new Map<string, { entry: LogEntry; count: number }>()
+    const counts = new Map<string, { entry: LogEntry; count: number; atMeal: number }>()
     for (const e of entries) {
       if (!e.per100g || !e.grams) continue
       const key = `${e.brand ?? ''}|${e.name}`.toLowerCase()
       const hit = counts.get(key)
-      counts.set(key, { entry: hit && hit.entry.createdAt > e.createdAt ? hit.entry : e, count: (hit?.count ?? 0) + 1 })
+      counts.set(key, {
+        entry: hit && hit.entry.createdAt > e.createdAt ? hit.entry : e,
+        count: (hit?.count ?? 0) + 1,
+        atMeal: (hit?.atMeal ?? 0) + (e.meal === meal ? 1 : 0),
+      })
     }
-    return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 5)
-  }, [entries])
+    // What you usually have at this meal first, then your other regulars.
+    return [...counts.values()].sort((a, b) => b.atMeal - a.atMeal || b.count - a.count).slice(0, 5)
+  }, [entries, meal])
 
   const newEntry = (p: Pending, portion: Nutrients, grams: number | undefined, mealType: MealType, day = localKey(new Date())) =>
     createLogEntry({
@@ -146,9 +165,18 @@ export default function App() {
       amount: grams ? `${grams} ${p.drink ? 'ml' : 'g'}` : p.amount,
     }, day === localKey(new Date()) ? new Date() : new Date(`${day}T${MEAL_TIME[mealType]}`))
 
+  // Ask the browser not to clear the log when the device runs low on space.
+  const askedToKeep = useRef(false)
+  const keepStorage = () => {
+    if (askedToKeep.current) return
+    askedToKeep.current = true
+    void navigator.storage?.persist?.().catch(() => false)
+  }
+
   const add = (p: Pending, portion: Nutrients, grams: number | undefined, mealType: MealType, day = localKey(new Date())) => {
     const entry = newEntry(p, portion, grams, mealType, day)
     setEntries(list => inTimeOrder([...list, entry]))
+    keepStorage()
     setToast({
       text: day === localKey(new Date())
         ? t('已加到{meal}：{name}', { meal: mealName(mealType), name: p.name })
@@ -161,7 +189,7 @@ export default function App() {
   const addAll = (foods: Pending[], mealType: MealType) => {
     const fresh = foods.map(p => newEntry(p, p.fixed!, undefined, mealType))
     setEntries(list => [...list, ...fresh])
-    setToast({ text: t('已把 {n} 样加到今天的{meal}', { n: fresh.length, meal: mealName(mealType) }), undoIds: fresh.map(e => e.id) })
+    setToast({ text: addedText(fresh.length, mealType), undoIds: fresh.map(e => e.id) })
   }
 
   const logUsual = (e: LogEntry) => {
@@ -175,8 +203,8 @@ export default function App() {
     }, e.grams, meal)
   }
 
-  const saveEdit = (entry: LogEntry, portion: Nutrients, grams: number | undefined, mealType: MealType, day: string, amount = entry.amount) => {
-    const patch: Partial<LogEntry> = { meal: mealType }
+  const saveEdit = (entry: LogEntry, { portion, grams, day, amount = entry.amount, name }: SavedFood, mealType: MealType) => {
+    const patch: Partial<LogEntry> = { meal: mealType, name }
     if (day !== entryDay(entry)) {
       // Same time of day, on the day chosen.
       const at = new Date(entry.createdAt)
@@ -192,7 +220,7 @@ export default function App() {
       })
     }
     setEntries(list => inTimeOrder(list.map(e => e.id === entry.id ? updateLogEntry(e, patch) : e)))
-    setToast({ text: t('已更新：{name}', { name: entry.name }) })
+    setToast({ text: t('已更新：{name}', { name }) })
   }
 
   const undo = (ids: string[]) => { setEntries(list => list.filter(e => !ids.includes(e.id))); setToast({ text: t('已撤销') }) }
@@ -204,7 +232,18 @@ export default function App() {
       grams: e.grams, per100g: e.per100g, code: e.code, drink: e.drink, amount: e.amount, date: localKey(new Date()),
     }))
     setEntries(all => [...all, ...fresh])
-    setToast({ text: t('已把 {n} 样加到今天的{meal}', { n: fresh.length, meal: mealName(mealType) }), undoIds: fresh.map(e => e.id) })
+    setToast({ text: addedText(fresh.length, mealType), undoIds: fresh.map(e => e.id) })
+  }
+  // The phone's share sheet where there is one, otherwise the clipboard.
+  const shareDay = async (day: string) => {
+    const text = dayText(day, entries.filter(e => entryDay(e) === day), goal)
+    try {
+      if (navigator.share) { await navigator.share({ text }); return }
+      await navigator.clipboard.writeText(text)
+      setToast({ text: t('已复制这一天的记录') })
+    } catch (error) {
+      if ((error as Error).name !== 'AbortError') setToast({ text: t('没能分享，再试一次') })
+    }
   }
   const remove = (id: string) => {
     const gone = entries.find(e => e.id === id)
@@ -225,8 +264,15 @@ export default function App() {
     if (added) setEntries(merged)
     const profileRestored = profile === null && parsed.profile !== null
     if (profileRestored) setProfile(saveProfile(parsed.profile!, parsed.profile))
-    setToast({ text: added || profileRestored ? t('已恢复 {n} 条记录', { n: added }) : t('备份里的记录都已经在了') })
+    setToast({ text: added || profileRestored ? added === 1 ? t('已恢复 1 条记录') : t('已恢复 {n} 条记录', { n: added }) : t('备份里的记录都已经在了') })
   }
+
+  // Each tab starts at its top, not where the last one was scrolled to.
+  const shownTab = useRef(tab)
+  useEffect(() => {
+    if (shownTab.current !== tab) window.scrollTo(0, 0)
+    shownTab.current = tab
+  }, [tab])
 
   // The profile form replaces the whole screen, so put focus back on the Goals button when it closes.
   const goalsButton = useRef<HTMLButtonElement>(null)
@@ -270,17 +316,30 @@ export default function App() {
 
       <main className="main" id="main">
         {tab === 'today' ? (
-          <Today goal={goal} day={day} entries={todayEntries} usual={usual} meal={meal} onMeal={setMeal} onUsual={logUsual}
+          <Today goals={goals} day={day} entries={todayEntries} usual={usual} meal={meal} onMeal={setMeal} onUsual={logUsual} yesterday={yesterdayEntries} onRepeat={repeatMeal}
             onOpenUsual={e => setPending(entryToPending(e))}
             onRemove={remove} onAdd={() => setTab('add')} hasProfile={profile !== null}
-            onEdit={e => setEditing({ entry: e, meal: e.meal })} />
+            onEdit={e => setEditing({ entry: e, meal: e.meal })}>
+            {remind ? (
+              <section className="remind" aria-label={t('备份提醒')}>
+                <p>{t('你的 {n} 条记录只在这个浏览器里，已经一个月没有备份了。', { n: entries.length })}</p>
+                <button type="button" className="chip" onClick={() => { downloadBackup(entries, profile); setRemind(false) }}>{t('下载备份')}</button>
+                <button type="button" className="chip" onClick={() => { remindLater(); setRemind(false) }}>{t('过两周再说')}</button>
+              </section>
+            ) : null}
+          </Today>
         ) : tab === 'add' ? (
           <Add onPick={setPending} onAddAll={foods => { addAll(foods, meal); setTab('today') }} entries={entries} />
         ) : (
           <>
-            <Week entries={entries} goal={goal} today={today} onEdit={e => setEditing({ entry: e, meal: e.meal })} onRemove={remove} onRepeat={(list, m) => { repeatMeal(list, m); setTab('today') }} />
+            <Week onShare={day => void shareDay(day)} entries={entries} goal={goal} today={today} onEdit={e => setEditing({ entry: e, meal: e.meal })} onRemove={remove} onRepeat={(list, m) => { repeatMeal(list, m); setTab('today') }} />
             <Month kcalByDay={kcalByDay} totalsByDay={totalsByDay} goal={goal} today={today} earliest={earliest}
-              renderDay={key => <MealList entries={entries.filter(e => entryDay(e) === key)} onEdit={e => setEditing({ entry: e, meal: e.meal })} onRemove={remove} level={4} />} />
+              renderDay={key => <>
+                {totalsByDay.has(key) ? <FoodLabel portion={totalsByDay.get(key)!} /> : null}
+                <MealList entries={entries.filter(e => entryDay(e) === key)} onEdit={e => setEditing({ entry: e, meal: e.meal })} onRemove={remove} level={4} />
+                {totalsByDay.has(key) ? <button type="button" className="chip share" onClick={() => void shareDay(key)}>{t('分享这一天')}</button> : null}
+              </>} />
+            <FindInLog entries={entries} onEdit={e => setEditing({ entry: e, meal: e.meal })} />
             <YourData entries={entries} profile={profile} onRestore={restore} />
           </>
         )}
@@ -296,7 +355,7 @@ export default function App() {
 
       {pending ? (
         <FoodSheet pending={pending} meal={meal} onMeal={setMeal} onClose={() => setPending(null)} day={today} today={today}
-          onSave={(portion, grams, day, amount) => { add({ ...pending, amount }, portion, grams, meal, day); setPending(null); setTab('today') }} />
+          onSave={({ portion, grams, day, amount }) => { add({ ...pending, amount }, portion, grams, meal, day); setPending(null); setTab('today') }} />
       ) : null}
 
       {editing ? (
@@ -308,12 +367,13 @@ export default function App() {
           }}
           meal={editing.meal} onMeal={m => setEditing({ ...editing, meal: m })} onClose={() => setEditing(null)}
           saveLabel={t('保存修改')} day={entryDay(editing.entry)} today={today}
-          onSave={(portion, grams, day, amount) => { saveEdit(editing.entry, portion, grams, editing.meal, day, amount); setEditing(null) }} />
+          canRename onSave={saved => { saveEdit(editing.entry, saved, editing.meal); setEditing(null) }} />
       ) : null}
 
       <div className="toast-wrap" role="status" aria-live="polite">
         {toast ? (
-          <div className="toast">
+          <div className="toast" onPointerEnter={() => setToastHeld(true)} onPointerLeave={() => setToastHeld(false)}
+            onFocus={() => setToastHeld(true)} onBlur={() => setToastHeld(false)}>
             <span>{toast.text}</span>
             {toast.undoIds ? <button type="button" onClick={() => undo(toast.undoIds!)}>{t('撤销')}</button> : null}
             {toast.restore ? <button type="button" onClick={() => unremove(toast.restore!)}>{t('撤销')}</button> : null}
@@ -324,18 +384,25 @@ export default function App() {
   )
 }
 
+function addedText(n: number, meal: MealType) {
+  return n === 1 ? t('已把 1 样加到今天的{meal}', { meal: mealName(meal) }) : t('已把 {n} 样加到今天的{meal}', { n, meal: mealName(meal) })
+}
 function mealName(m: MealType) { return MEALS.find(([k]) => k === m)![1] }
 function round1(v: number) { return Math.round(v * 10) / 10 }
 function opt(v: number | undefined, digits = 1) { return v === undefined ? undefined : Math.round(v * 10 ** digits) / 10 ** digits }
 
 // ── Today ─────────────────────────────────────────────────────────────
 
-function Today({ goal, day, entries, usual, meal, onMeal, onUsual, onOpenUsual, onRemove, onAdd, hasProfile, onEdit }: {
-  goal: number; day: ReturnType<typeof totals>; entries: LogEntry[]; usual: Array<{ entry: LogEntry; count: number }>
+function Today({ children, yesterday, onRepeat, goals, day, entries, usual, meal, onMeal, onUsual, onOpenUsual, onRemove, onAdd, hasProfile, onEdit }: {
+  children?: ReactNode; yesterday: LogEntry[]; onRepeat: (list: LogEntry[], meal: MealType) => void
+  goals: MacroGoals; day: ReturnType<typeof totals>; entries: LogEntry[]; usual: Array<{ entry: LogEntry; count: number }>
   meal: MealType; onMeal: (m: MealType) => void; onUsual: (e: LogEntry) => void; onOpenUsual: (e: LogEntry) => void
   onRemove: (id: string) => void; onAdd: () => void; hasProfile: boolean; onEdit: (e: LogEntry) => void
 }) {
+  const goal = goals.calories
   const left = Math.round(goal - day.kcal)
+  // Nothing logged for this meal yet, and yesterday there was: offer the same again.
+  const again = entries.some(e => e.meal === meal) ? [] : yesterday.filter(e => e.meal === meal)
   const missingNote = Object.keys(day.missing).length > 0
   return (
     <>
@@ -358,6 +425,16 @@ function Today({ goal, day, entries, usual, meal, onMeal, onUsual, onOpenUsual, 
           })}
           {missingNote ? ` ${t('有些食物缺少数据，所以总数可能偏低。')}` : ''}
         </p>
+        <h3 id="macros-title">{t('离今天的目标还有多远')}</h3>
+        <ul className="macros" aria-labelledby="macros-title">
+          {([['protein', t('蛋白质')], ['carbs', t('碳水')], ['fat', t('脂肪')]] as const).map(([k, name]) => (
+            <li key={k}>
+              <span>{name}</span>{' '}
+              <b>{Math.round(day[k])} / {goals[k]} g</b>
+              <i aria-hidden="true"><i style={{ width: `${Math.min(100, (day[k] / Math.max(1, goals[k])) * 100)}%` }} /></i>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section aria-labelledby="usual-title">
@@ -373,6 +450,11 @@ function Today({ goal, day, entries, usual, meal, onMeal, onUsual, onOpenUsual, 
             <button type="button" className="tile tile--new" onClick={onAdd}><b>{t('别的食物')}</b><small>{t('搜索、扫码或手动输入')}</small></button>
           </div>
         )}
+        {again.length ? (
+          <button type="button" className="chip again" onClick={() => onRepeat(again, meal)}>
+            {t('和昨天的{meal}一样', { meal: mealName(meal) })}<small>{again.map(e => e.name).join(', ')}</small>
+          </button>
+        ) : null}
         {usual.length ? <p className="fine">{t('按住半秒记一份常用份量；点一下可以先改份量。')}</p> : null}
       </section>
 
@@ -380,6 +462,7 @@ function Today({ goal, day, entries, usual, meal, onMeal, onUsual, onOpenUsual, 
         <h2 id="meals-title">{t('今天吃了什么')}</h2>
         {entries.length === 0 ? <p className="empty">{t('还没有记录。')}</p> : <MealList entries={entries} onEdit={onEdit} onRemove={onRemove} />}
       </section>
+      {children}
     </>
   )
 }
@@ -424,10 +507,12 @@ function UsualTile({ entry, colour, onHold, onTap }: { entry: LogEntry; colour: 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const held = useRef(false)
   const [pressing, setPressing] = useState(false)
-  const start = () => {
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
+  const start = (e: PointerEvent) => {
+    if (e.button !== 0) return // a right click is not a hold
     held.current = false
     setPressing(true)
-    timer.current = setTimeout(() => { held.current = true; setPressing(false); onHold() }, 500)
+    timer.current = setTimeout(() => { held.current = true; setPressing(false); navigator.vibrate?.(30); onHold() }, 500)
   }
   const end = () => { if (timer.current) clearTimeout(timer.current); setPressing(false) }
   return (
@@ -435,6 +520,8 @@ function UsualTile({ entry, colour, onHold, onTap }: { entry: LogEntry; colour: 
       type="button"
       className={`tile tile--${colour}` + (pressing ? ' is-pressing' : '')}
       onPointerDown={start} onPointerUp={end} onPointerLeave={end} onPointerCancel={end}
+      // A long press would also open the phone's own menu over the tile.
+      onContextMenu={e => e.preventDefault()}
       onClick={() => { if (!held.current) onTap() }}
       onKeyDown={e => { if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); onHold() } }}
     >
@@ -461,9 +548,16 @@ function Add({ onPick, onAddAll, entries }: { onPick: (p: Pending) => void; onAd
   return (
     <section aria-labelledby="add-title">
       <h2 id="add-title">{t('添加食物')}</h2>
-      <div className="methods" role="tablist" aria-label={t('添加方式')}>
+      <div className="methods" role="tablist" aria-label={t('添加方式')} onKeyDown={e => {
+        const usable = methods.filter(([, , ok]) => ok)
+        const next = radioKeyTarget(e.key, usable.findIndex(([k]) => k === method), usable.length)
+        if (next === null) return
+        e.preventDefault()
+        setMethod(usable[next][0])
+        e.currentTarget.querySelectorAll<HTMLButtonElement>('button:enabled')[next].focus()
+      }}>
         {methods.map(([k, n, ok]) => (
-          <button key={k} type="button" role="tab" aria-selected={method === k} className={'chip' + (method === k ? ' is-on' : '')} disabled={!ok} onClick={() => setMethod(k)}>{n}</button>
+          <button key={k} type="button" role="tab" aria-selected={method === k} tabIndex={method === k ? 0 : -1} className={'chip' + (method === k ? ' is-on' : '')} disabled={!ok} onClick={() => setMethod(k)}>{n}</button>
         ))}
       </div>
       {!AI_AVAILABLE ? <p className="fine">{t('拍照和描述一餐需要 app 自己的服务器，所以网页版关掉了；搜索、条码和手动都能用。')}</p> : null}
@@ -495,7 +589,9 @@ function Search({ onPick, entries }: { onPick: (p: Pending) => void; entries: Lo
     const id = ++latest.current
     if (!query.trim()) { setState({ loading: false, items: [], failed: [], done: false }); return }
     setState(s => ({ ...s, loading: true }))
-    const result = await searchFoodsCached(query)
+    const result = await searchFoodsCached(query, items => {
+      if (id === latest.current) setState({ loading: true, items, failed: [], done: false })
+    })
     if (id !== latest.current) return
     setState({ loading: false, items: result.items, failed: result.failed, done: true })
   }, [])
@@ -653,10 +749,12 @@ function Manual({ onPick }: { onPick: (p: Pending) => void }) {
   )
 }
 
+// No `capture` on the input: with it, phones open the camera at once and never offer your photos.
 function Photo({ onPick }: { onPick: (p: Pending) => void }) {
   const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
   const analyse = async (file: File) => {
-    setMsg(t('正在估算食物和营养...'))
+    setMsg(t('正在估算食物和营养...')); setBusy(true)
     try {
       const response = await fetch(`${API_BASE}/api/analyze-food`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -670,11 +768,13 @@ function Photo({ onPick }: { onPick: (p: Pending) => void }) {
       onPick({ name: est.name, source: 'photo', amount: est.amount, fixed: { kcal: est.calories, protein: est.protein, carbs: est.carbs, fat: est.fat } })
     } catch {
       setMsg(t('暂时无法识别这张图片。你可以换一张照片，或者改用手动输入。'))
+    } finally {
+      setBusy(false)
     }
   }
   return (
     <div className="panel">
-      <label className="primary as-button">{t('拍一张或选一张照片')}<input type="file" accept="image/*" capture="environment" className="sr-only" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void analyse(f) }} /></label>
+      <label className="primary as-button" aria-disabled={busy}>{t('拍一张或选一张照片')}<input type="file" accept="image/*" disabled={busy} className="sr-only" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void analyse(f) }} /></label>
       <p className="fine">{t('AI 根据照片估算，结果是估计值，保存前可以看一下。')}</p>
       {msg ? <p className="fine" role="status">{msg}</p> : null}
     </div>
@@ -684,64 +784,99 @@ function Photo({ onPick }: { onPick: (p: Pending) => void }) {
 function Describe({ onAddAll }: { onAddAll: (foods: Pending[]) => void }) {
   const [text, setText] = useState('')
   const [items, setItems] = useState<ParsedMealItem[]>([])
+  const [dropped, setDropped] = useState<ReadonlySet<number>>(new Set())
+  const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+  const chosen = items.filter((_, i) => !dropped.has(i))
   const parse = async () => {
-    if (!text.trim()) return
-    setMsg(t('正在拆分…')); setItems([])
+    if (!text.trim() || busy) return
+    setMsg(t('正在拆分…')); setItems([]); setDropped(new Set()); setBusy(true)
     try {
       const response = await fetch(`${API_BASE}/api/parse-meal`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })
       if (!response.ok) throw new Error(String(response.status))
       const data = await response.json() as { items?: ParsedMealItem[] }
       if (!data.items?.length) { setMsg(t('没有识别出食物。试试更具体的描述，例如"两个鸡蛋和一片吐司"。')); return }
       setItems(data.items); setMsg('')
-    } catch { setMsg(t('解析失败，请稍后再试，或改用其他录入方式。')) }
+    } catch { setMsg(t('解析失败，请稍后再试，或改用其他录入方式。')) } finally { setBusy(false) }
   }
   return (
     <div className="panel">
-      <label className="field field--wide"><span>{t('用一句话说你吃了什么')}</span><textarea rows={2} value={text} onChange={e => setText(e.target.value)} /></label>
-      <button type="button" className="primary" onClick={() => void parse()}>{t('拆分成食物')}</button>
+      <label className="field field--wide"><span>{t('用一句话说你吃了什么')}</span><textarea rows={2} maxLength={2000} value={text} onChange={e => setText(e.target.value)} /></label>
+      <button type="button" className="primary" disabled={busy || !text.trim()} onClick={() => void parse()}>{t('拆分成食物')}</button>
       {msg ? <p className="fine" role="status">{msg}</p> : null}
       {items.length ? (
         <>
-          <ul className="results">{items.map((it, i) => <li key={i}><span><b>{it.name}</b><small>{it.quantity_description}</small></span><span className="kcal">{Math.round(it.calories)}</span></li>)}</ul>
-          <button type="button" className="primary" onClick={() => onAddAll(items.map(it => ({ name: it.name, source: 'photo', amount: it.quantity_description, fixed: { kcal: it.calories, protein: it.protein_g, carbs: it.carbs_g, fat: it.fat_g } })))}>{t('全部加上')}</button>
+          <ul className="results">{items.map((it, i) => (
+            <li key={i}>
+              <label className="check check--food">
+                <input type="checkbox" checked={!dropped.has(i)} onChange={() => setDropped(old => {
+                  const next = new Set(old)
+                  if (!next.delete(i)) next.add(i)
+                  return next
+                })} />
+                <span><b>{it.name}</b><small>{it.quantity_description}</small></span>
+                <span className="kcal">{Math.round(it.calories)} kcal</span>
+              </label>
+            </li>
+          ))}</ul>
+          <p className="fine">{t('不对的去掉勾，只加上勾着的。')}</p>
+          <button type="button" className="primary" disabled={chosen.length === 0} onClick={() => onAddAll(chosen.map(it => ({ name: it.name, source: 'photo', amount: it.quantity_description, fixed: { kcal: it.calories, protein: it.protein_g, carbs: it.carbs_g, fat: it.fat_g } })))}>{chosen.length === items.length ? t('全部加上') : t('加上勾着的 {n} 样', { n: chosen.length })}</button>
         </>
       ) : null}
     </div>
   )
 }
 
+// ── Find something in the whole log ───────────────────────────────
+
+const FOUND_LIMIT = 30
+
+function FindInLog({ entries, onEdit }: { entries: LogEntry[]; onEdit: (e: LogEntry) => void }) {
+  const [q, setQ] = useState('')
+  const found = useMemo(() => findEntries(entries, q), [entries, q])
+  if (!entries.length) return null
+  return (
+    <section aria-labelledby="find-title">
+      <h2 id="find-title">{t('在记录里找')}</h2>
+      <label className="field">
+        <span className="sr-only">{t('食物或品牌')}</span>
+        <input type="search" value={q} placeholder={t('食物或品牌')} onChange={e => setQ(e.target.value)} />
+      </label>
+      {q.trim() ? <p className="fine" role="status">{found.length === 0 ? t('没有记过这个。') : found.length === 1 ? t('记过 1 次') : t('记过 {n} 次', { n: found.length })}{found.length > FOUND_LIMIT ? t('，下面是最近的 {n} 次', { n: FOUND_LIMIT }) : ''}</p> : null}
+      <ul className="results">
+        {found.slice(0, FOUND_LIMIT).map(e => (
+          <li key={e.id}>
+            <button type="button" onClick={() => onEdit(e)}>
+              <span><b>{e.name}</b><small>{[new Date(e.createdAt).toLocaleDateString(DATE_LOCALE, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }), mealName(e.meal), e.grams ? portionText(e) : e.amount].filter(Boolean).join(', ')}</small></span>
+              <span className="kcal">{e.calories} kcal</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 // ── Your data: backup, restore and spreadsheet export ─────────────
-
-function download(name: string, type: string, body: string) {
-  const url = URL.createObjectURL(new Blob([body], { type }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
-function downloadBackup(entries: LogEntry[], profile: UserProfile | null) {
-  download(backupFileName('json'), 'application/json', JSON.stringify(buildBackup(entries, profile), null, 1))
-}
 
 function YourData({ entries, profile, onRestore }: { entries: LogEntry[]; profile: UserProfile | null; onRestore: (text: string) => void }) {
   const file = useRef<HTMLInputElement>(null)
   const days = new Set(entries.map(entryDay)).size
   const damaged = damagedLog()
+  const [since, setSince] = useState(daysSinceBackup)
   return (
     <section aria-labelledby="data-title">
       <h2 id="data-title">{t('你的数据')}</h2>
       <p className="gentle">
         {t('记录只保存在这个浏览器里。存一份备份，换手机或清理浏览器以后可以恢复。')}
       </p>
-      <p className="fine">{t('{n} 条记录，{days} 天', { n: entries.length, days })}</p>
+      <p className="fine">
+        {entries.length === 1 ? t('1 条记录') : t('{n} 条记录，天数 {days}', { n: entries.length, days })}{' · '}
+        {since === null ? t('还没有备份过') : since === 0 ? t('今天备份过') : since === 1 ? t('昨天备份过') : t('{n} 天前备份过', { n: since })}
+      </p>
       <div className="data-actions">
         <button type="button" className="chip" disabled={entries.length === 0 && !profile}
-          onClick={() => downloadBackup(entries, profile)}>
+          onClick={() => { downloadBackup(entries, profile); setSince(0) }}>
           {t('下载备份')}
         </button>
         <button type="button" className="chip" disabled={entries.length === 0}
@@ -769,7 +904,7 @@ function YourData({ entries, profile, onRestore }: { entries: LogEntry[]; profil
 
 // ── Week ──────────────────────────────────────────────────────────────
 
-function Week({ entries, goal, today, onEdit, onRemove, onRepeat }: { entries: LogEntry[]; goal: number; today: string; onEdit: (e: LogEntry) => void; onRemove: (id: string) => void; onRepeat: (list: LogEntry[], meal: MealType) => void }) {
+function Week({ onShare, entries, goal, today, onEdit, onRemove, onRepeat }: { onShare: (day: string) => void; entries: LogEntry[]; goal: number; today: string; onEdit: (e: LogEntry) => void; onRemove: (id: string) => void; onRepeat: (list: LogEntry[], meal: MealType) => void }) {
   const [picked, setPicked] = useState<string | null>(null)
   // 0 = the 7 days ending today, 1 = the 7 days before those, and so on.
   const [back, setBack] = useState(0)
@@ -783,7 +918,7 @@ function Week({ entries, goal, today, onEdit, onRemove, onRepeat }: { entries: L
     return { key, list, total: totals(list.map(asNutrients)) }
   })
   const logged = byDay.filter(d => d.list.length && d.key !== today)
-  const avg = (k: 'kcal' | 'sat' | 'sugars' | 'salt') => logged.length ? logged.reduce((s, d) => s + d.total[k], 0) / logged.length : null
+  const avg = (k: keyof typeof REFERENCE_INTAKE) => logged.length ? logged.reduce((s, d) => s + d.total[k], 0) / logged.length : null
   const max = Math.max(goal * 1.3, ...byDay.map(d => d.total.kcal))
   const counts = new Map<string, number>()
   for (const e of entries.filter(e => days.includes(entryDay(e)))) counts.set(e.name, (counts.get(e.name) ?? 0) + 1)
@@ -818,7 +953,9 @@ function Week({ entries, goal, today, onEdit, onRemove, onRepeat }: { entries: L
         return (
           <div className="day-detail">
             <h3>{new Date(picked + 'T12:00').toLocaleDateString(DATE_LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })}<span>{Math.round(d.total.kcal)} kcal</span></h3>
+            {d.list.length ? <FoodLabel portion={d.total} /> : null}
             {d.list.length ? <MealList entries={d.list} onEdit={onEdit} onRemove={onRemove} onRepeat={picked === today ? undefined : onRepeat} level={4} /> : <p className="empty">{t('这天没有记录。')}</p>}
+            {d.list.length ? <button type="button" className="chip share" onClick={() => onShare(picked)}>{t('分享这一天')}</button> : null}
           </div>
         )
       })() : null}
@@ -827,7 +964,7 @@ function Week({ entries, goal, today, onEdit, onRemove, onRepeat }: { entries: L
           <h3 id="week-avg-title">{t('每天平均，和参考摄入量比')}</h3>
           <table className="table" aria-labelledby="week-avg-title">
             <tbody>
-              {([['kcal', t('能量'), 'kcal'], ['sat', t('饱和脂肪'), 'g'], ['sugars', t('糖'), 'g'], ['salt', t('盐'), 'g']] as const).map(([k, n, unit]) => {
+              {([['kcal', t('能量'), 'kcal'], ['fat', t('脂肪'), 'g'], ['sat', t('饱和脂肪'), 'g'], ['carbs', t('碳水'), 'g'], ['sugars', t('糖'), 'g'], ['protein', t('蛋白质'), 'g'], ['salt', t('盐'), 'g']] as const).map(([k, n, unit]) => {
                 const v = avg(k)!
                 return <tr key={k}><th scope="row">{n}</th><td>{k === 'kcal' ? Math.round(v) : v.toFixed(1)} {unit}</td><td>{Math.round((v / REFERENCE_INTAKE[k]) * 100)}%</td></tr>
               })}

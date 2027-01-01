@@ -49,3 +49,15 @@ describe('profile persistence', () => {
     expect(loadProfile()).toBeNull()
   })
 })
+
+describe('a kcal goal set by hand', () => {
+  it('replaces the worked-out goal, and the macros follow it', () => {
+    const g = computeGoals({ ...base, ownKcal: 1800 })
+    expect(g.calories).toBe(1800)
+    expect(Math.abs(g.protein * 4 + g.carbs * 4 + g.fat * 9 - 1800)).toBeLessThan(10)
+  })
+
+  it('is ignored when it makes no sense', () => {
+    for (const ownKcal of [0, 20, 99999, NaN, '1800' as unknown as number]) expect(computeGoals({ ...base, ownKcal }).calories).toBe(2050)
+  })
+})
