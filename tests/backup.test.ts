@@ -1,3 +1,4 @@
+import { migrateEntry } from '../src/services/logService'
 import { describe, expect, it } from 'vitest'
 import { backupFileName, buildBackup, entriesToCsv, mergeEntries, parseBackup, backupDue, daysSinceBackup, noteBackup, remindLater } from '../src/services/backup'
 import type { LogEntry } from '../src/types'
@@ -64,7 +65,7 @@ describe('entriesToCsv', () => {
       entry({ name: '=HYPERLINK("x")', calories: 149.6 }),
     ])
     const lines = csv.trimEnd().split('\r\n')
-    expect(lines[0]).toBe('date,time,meal,name,brand,grams,kcal,protein_g,carbs_g,fat_g,sat_fat_g,sugars_g,salt_g,source')
+    expect(lines[0]).toBe('date,time,meal,name,brand,grams,kcal,protein_g,carbs_g,fat_g,sat_fat_g,sugars_g,salt_g,source,portion')
     expect(lines).toHaveLength(3)
     expect(lines[1]).toContain(`"'=HYPERLINK(""x"")"`)
     expect(lines[1]).toContain(',150,')
@@ -92,4 +93,9 @@ describe('backup reminder', () => {
     expect(daysSinceBackup(day(25))).toBe(5)
     expect([backupDue(30, day(49)), backupDue(30, day(50))]).toEqual([false, true])
   })
+})
+
+it('the spreadsheet says how each portion was measured', () => {
+  const portion = (fields: object) => entriesToCsv([migrateEntry({ name: 'X', createdAt: '2026-12-01T12:00:00Z', ...fields })]).split('\r\n')[1].split(',').pop()
+  expect([portion({ grams: 330, drink: true }), portion({ grams: 50 }), portion({ amount: '2 slices' }), portion({})]).toEqual(['330 ml', '50 g', '2 slices', ''])
 })

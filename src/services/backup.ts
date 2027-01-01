@@ -108,7 +108,7 @@ export function backupDue(entryCount: number, now = new Date()): boolean {
   return entryCount >= 30 && (days === null || days >= 30) && (later === null || now.getTime() - later >= 14 * DAY_MS)
 }
 
-const CSV_COLUMNS = ['date', 'time', 'meal', 'name', 'brand', 'grams', 'kcal', 'protein_g', 'carbs_g', 'fat_g', 'sat_fat_g', 'sugars_g', 'salt_g', 'source'] as const
+const CSV_COLUMNS = ['date', 'time', 'meal', 'name', 'brand', 'grams', 'kcal', 'protein_g', 'carbs_g', 'fat_g', 'sat_fat_g', 'sugars_g', 'salt_g', 'source', 'portion'] as const
 
 function csvCell(value: string | number | undefined): string {
   if (value === undefined) return ''
@@ -129,7 +129,7 @@ export function entriesToCsv(entries: LogEntry[]): string {
       const d = new Date(e.createdAt)
       const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
       const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`
-      return [date, time, e.meal, e.name, e.brand, e.grams, Math.round(e.calories), e.protein, e.carbs, e.fat, e.sat, e.sugars, e.salt, e.source]
+      return [date, time, e.meal, e.name, e.brand, e.grams, Math.round(e.calories), e.protein, e.carbs, e.fat, e.sat, e.sugars, e.salt, e.source, e.grams ? `${e.grams} ${e.drink ? 'ml' : 'g'}` : e.amount]
         .map(csvCell)
         .join(',')
     })
