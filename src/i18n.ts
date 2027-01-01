@@ -373,6 +373,7 @@ const EN: Record<string, string> = {
   "照片里没认出食物。换一张更近、更亮的，或者改用手动输入。": "No food was recognised in this photo. Try one that is closer and brighter, or enter the food by hand.",
   "离今天的目标还有多远": "Progress to today's goals",
   "和昨天的{meal}一样": "Same {meal} as yesterday",
+  "填好年龄（10 到 100）、身高（100 到 250 cm）和体重（25 到 300 kg）就能算出目标。": "Enter your age (10 to 100), height (100 to 250 cm) and weight (25 to 300 kg) to see your goals.",
 }
 
 export function t(zh: string, vars?: Record<string, string | number>): string {

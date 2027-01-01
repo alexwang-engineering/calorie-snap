@@ -132,6 +132,7 @@ export function ProfileSetup({ profile, onSave, onCancel, onSkip }: ProfileSetup
                 <button
                   key={opt.value}
                   type="button"
+                  aria-pressed={sex === opt.value}
                   className={sex === opt.value ? 'segment--active' : ''}
                   onClick={() => setSex(opt.value)}
                 >
@@ -173,6 +174,7 @@ export function ProfileSetup({ profile, onSave, onCancel, onSkip }: ProfileSetup
               <button
                 key={level}
                 type="button"
+                aria-pressed={activity === level}
                 className={`profile-option${activity === level ? ' profile-option--active' : ''}`}
                 onClick={() => setActivity(level)}
               >
@@ -190,6 +192,7 @@ export function ProfileSetup({ profile, onSave, onCancel, onSkip }: ProfileSetup
               <button
                 key={g}
                 type="button"
+                aria-pressed={goal === g}
                 className={`profile-option${goal === g ? ' profile-option--active' : ''}`}
                 onClick={() => setGoal(g)}
               >
@@ -225,6 +228,8 @@ export function ProfileSetup({ profile, onSave, onCancel, onSkip }: ProfileSetup
             </span>
           </div>
         )}
+
+        {parsed.valid ? null : <p className="profile-hint">{t('填好年龄（10 到 100）、身高（100 到 250 cm）和体重（25 到 300 kg）就能算出目标。')}</p>}
 
         <div className="profile-modal-actions">
           {!isFirstRun && onCancel && (

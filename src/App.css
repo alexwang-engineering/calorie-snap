@@ -399,6 +399,8 @@
 
 .profile-option--active strong { color: var(--green); }
 
+.profile-hint { margin: 0; font-size: 13px; color: var(--muted); }
+
 .profile-preview {
   display: flex;
   align-items: center;
