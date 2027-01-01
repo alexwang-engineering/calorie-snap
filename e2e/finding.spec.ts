@@ -61,3 +61,17 @@ test('a failed search can be tried again with one tap', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Cola/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Search again' })).toBeHidden()
 })
+
+test('a mistyped barcode is caught before it is looked up', async ({ page }) => {
+  await start(page)
+  await nav(page, 'Add').click()
+  await page.getByRole('tab', { name: 'Barcode' }).click()
+  const code = page.getByRole('textbox', { name: 'Barcode number' })
+  await code.fill('5000157024672')
+  await page.getByRole('button', { name: 'Look up' }).click()
+  await expect(page.getByText('One digit of this barcode is wrong.')).toBeVisible()
+  await stubOff(page, [food('Beans')])
+  await code.fill('5 000157 024671')
+  await page.getByRole('button', { name: 'Look up' }).click()
+  await expect(page.getByRole('dialog', { name: 'Beans' })).toBeVisible()
+})

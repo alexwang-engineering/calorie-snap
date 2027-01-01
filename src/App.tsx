@@ -5,6 +5,7 @@ import { createLogEntry, loadEntries, saveEntries, updateLogEntry, damagedLog, E
 import { backupFileName, buildBackup, entriesToCsv, mergeEntries, parseBackup } from './services/backup'
 import { PROFILE_KEY, computeGoals, loadProfile, saveProfile, type UserProfile } from './services/profileService'
 import { lookupBarcode, makeCachedSearch, type FoodItem } from './services/foodData'
+import { barcodeProblem, cleanBarcode } from './domain/barcode'
 import { createDetector, type Detector } from './services/barcodeScanner'
 import { matchPastFoods } from './services/pastFoods'
 import { REFERENCE_INTAKE, totals, type Nutrients } from './domain/nutrition'
@@ -561,8 +562,13 @@ function Barcode({ onPick }: { onPick: (p: Pending) => void }) {
   const [camera, setCamera] = useState(false)
   useEffect(() => () => stream.current?.getTracks().forEach(tr => tr.stop()), [])
 
-  const find = async (value = code.trim()) => {
+  const find = async (value = cleanBarcode(code)) => {
     if (!value) { setMsg(t('请输入或扫描一个条码')); return }
+    const problem = barcodeProblem(value)
+    if (problem) {
+      setMsg(problem === 'length' ? t('条码是 8 位或 12 到 14 位数字，再数一下。') : t('这个条码里有一位不对，对照包装再看一下。'))
+      return
+    }
     setMsg(t('正在查询 {code} …', { code: value }))
     try {
       const item = await lookupBarcode(value)

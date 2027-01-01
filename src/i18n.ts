@@ -368,6 +368,8 @@ const EN: Record<string, string> = {
   "颜色按英国饮料标签的每 100 毫升标准判断；百分比是成年人参考摄入量的比例。": "Colours follow the UK front-of-pack per 100 ml criteria for drinks; percentages are of an adult's reference intake.",
   "这是饮料，标签和份量按毫升算": "This is a drink: its label and portion are in ml",
   "再搜一次": "Search again",
+  "条码是 8 位或 12 到 14 位数字，再数一下。": "A barcode has 8 digits, or 12 to 14. Please count them again.",
+  "这个条码里有一位不对，对照包装再看一下。": "One digit of this barcode is wrong. Please compare it with the pack.",
 }
 
 export function t(zh: string, vars?: Record<string, string | number>): string {
