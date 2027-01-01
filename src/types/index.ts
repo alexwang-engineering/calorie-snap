@@ -42,7 +42,8 @@ export interface LogEntry {
   sat?:        number    // saturates in the portion, g
   sugars?:     number    // total sugars in the portion, g
   salt?:       number    // salt in the portion, g
-  grams?:      number    // portion weight, g
+  grams?:      number    // portion weight, g (ml for a drink)
+  drink?:      boolean   // label values are per 100 ml, not per 100 g
   per100g?:    { kcal: number; protein: number; carbs: number; fat: number; sat?: number; sugars?: number; salt?: number }
   code?:       string    // barcode from Open Food Facts
   date?:       string    // 'YYYY-MM-DD', optional for compat with old data

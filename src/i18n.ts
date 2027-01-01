@@ -295,7 +295,7 @@ const EN: Record<string, string> = {
   "这 7 天没有记录。": "Nothing was logged in these 7 days.",
   "你记过的": "You logged before",
   "食物数据库": "Food databases",
-  "上次 {g} g": "{g} g last time",
+  "上次 {portion}": "{portion} last time",
   "记过 1 次": "logged once",
   "记过 {n} 次": "logged {n} times",
   "{n} 次": "{n} times",
@@ -363,6 +363,9 @@ const EN: Record<string, string> = {
   "每 100 克最多大约 900 千卡。请填标着 kcal 的数字，不是 kJ。": "Food has at most about 900 kcal per 100 g. Use the number marked kcal, not kJ.",
   "饱和脂肪是脂肪的一部分，不会比脂肪多。": "Saturates are part of the fat, so they cannot be more than it.",
   "糖是碳水的一部分，不会比碳水多。": "Sugars are part of the carbohydrate, so they cannot be more than it.",
+  "毫升数": "Millilitres",
+  "请输入大于 0 的毫升数。": "Enter an amount above 0 ml.",
+  "颜色按英国饮料标签的每 100 毫升标准判断；百分比是成年人参考摄入量的比例。": "Colours follow the UK front-of-pack per 100 ml criteria for drinks; percentages are of an adult's reference intake.",
 }
 
 export function t(zh: string, vars?: Record<string, string | number>): string {

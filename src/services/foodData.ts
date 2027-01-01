@@ -7,7 +7,9 @@ export interface FoodItem {
   source: 'openfoodfacts' | 'usda'
   code?: string
   per100g: Nutrients
+  /** Grams, or ml for a drink. */
   portionGrams: number
+  drink?: boolean
   portionLabel?: string
   image?: string
 }
@@ -18,6 +20,15 @@ const USDA_API_KEY = 'DEMO_KEY'
 const num = (v: unknown): number | undefined => {
   const n = typeof v === 'string' ? parseFloat(v) : typeof v === 'number' ? v : NaN
   return Number.isFinite(n) ? n : undefined
+}
+
+/** Millilitres in a serving string such as "1 glass (250 ml)" or "33 cl". */
+export function mlFromServing(serving: unknown): number | undefined {
+  if (typeof serving !== 'string') return undefined
+  const match = serving.match(/(\d+(?:[.,]\d+)?)\s*(ml|cl|l|litres?)\b/i)
+  if (!match) return undefined
+  const unit = match[2].toLowerCase()
+  return parseFloat(match[1].replace(',', '.')) * (unit === 'ml' ? 1 : unit === 'cl' ? 10 : 1000)
 }
 
 /** Grams in a serving string such as "1 serving (40 g)" or "200 g". */
@@ -35,7 +46,11 @@ export function offProductToFood(product: Record<string, unknown>, code?: string
   const salt = num(n['salt_100g']) ?? (sodium === undefined ? undefined : saltFromSodium(sodium))
   const name = String(product.product_name ?? '').trim()
   if (!name) return null
-  const portion = num(product.serving_quantity) ?? gramsFromServing(product.serving_size)
+  const grams = gramsFromServing(product.serving_size)
+  const ml = mlFromServing(product.serving_size)
+  // Packs of drinks are sold by volume; a serving given in grams settles it the other way.
+  const drink = product.serving_quantity_unit === 'ml' || (grams === undefined && (ml !== undefined || product.product_quantity_unit === 'ml'))
+  const portion = num(product.serving_quantity) ?? (drink ? ml : grams)
   return {
     name,
     brand: String(product.brands ?? '').split(',')[0]?.trim() || undefined,
@@ -50,7 +65,8 @@ export function offProductToFood(product: Record<string, unknown>, code?: string
       sugars: num(n['sugars_100g']),
       salt,
     },
-    portionGrams: portion && portion > 0 ? portion : 100,
+    portionGrams: portion && portion > 0 ? portion : drink ? 250 : 100,
+    drink: drink || undefined,
     portionLabel: typeof product.serving_size === 'string' ? product.serving_size : undefined,
     image: typeof product.image_front_small_url === 'string' ? product.image_front_small_url : undefined,
   }
@@ -69,7 +85,10 @@ export function usdaToFood(food: UsdaFood): FoodItem {
   const get = (...names: string[]) => food.foodNutrients.find(x => names.includes(x.nutrientName))?.value
   const energy = food.foodNutrients.find(x => x.nutrientName === 'Energy' && (x.unitName ?? 'KCAL').toUpperCase() === 'KCAL')?.value ?? 0
   const sodiumMg = get('Sodium, Na')
-  const servingG = food.servingSizeUnit?.toLowerCase() === 'g' ? food.servingSize : undefined
+  // Branded foods use either "g"/"ml" or the codes "GRM"/"MLT".
+  const unit = food.servingSizeUnit?.toLowerCase()
+  const drink = unit === 'ml' || unit === 'mlt'
+  const serving = drink || unit === 'g' || unit === 'grm' ? food.servingSize : undefined
   return {
     name: food.description,
     brand: food.brandOwner,
@@ -83,7 +102,8 @@ export function usdaToFood(food: UsdaFood): FoodItem {
       sugars: get('Total Sugars', 'Sugars, total including NLEA', 'Sugars, total'),
       salt: sodiumMg === undefined ? undefined : saltFromSodium(sodiumMg / 1000),
     },
-    portionGrams: servingG && servingG > 0 ? servingG : 100,
+    portionGrams: serving && serving > 0 ? serving : 100,
+    drink: drink || undefined,
   }
 }
 
@@ -98,7 +118,7 @@ export async function searchFoods(query: string, fetchFn: Fetch = fetch): Promis
   if (!q) return { items: [], failed: [] }
   const off = fetchFn(
     `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&json=1&page_size=8` +
-      '&fields=code,product_name,brands,nutriments,serving_size,serving_quantity,image_front_small_url',
+      '&fields=code,product_name,brands,nutriments,serving_size,serving_quantity,serving_quantity_unit,product_quantity_unit,image_front_small_url',
   ).then(async r => {
     if (!r.ok) throw new Error(String(r.status))
     const data = (await r.json()) as { products?: Array<Record<string, unknown>> }
@@ -133,7 +153,7 @@ export async function searchFoods(query: string, fetchFn: Fetch = fetch): Promis
 export async function lookupBarcode(code: string, fetchFn: Fetch = fetch): Promise<FoodItem | null> {
   const response = await fetchFn(
     `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json` +
-      '?fields=code,product_name,brands,nutriments,serving_size,serving_quantity,image_front_small_url',
+      '?fields=code,product_name,brands,nutriments,serving_size,serving_quantity,serving_quantity_unit,product_quantity_unit,image_front_small_url',
   )
   if (!response.ok && response.status !== 404) throw new Error(String(response.status))
   const data = (await response.json()) as { product?: Record<string, unknown> }

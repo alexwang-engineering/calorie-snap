@@ -78,3 +78,24 @@ describe('food data', () => {
     expect(await lookupBarcode('0000', fetchFn)).toBeNull()
   })
 })
+
+describe('drinks', () => {
+  it('are judged per 100 ml, with their own portion rule', () => {
+    expect(levelFor('sugars', 10.6)).toBe('medium')
+    expect(levelFor('sugars', 11.3, undefined, true)).toBe('high')
+    expect(levelFor('sugars', 2.6, 100, true)).toBe('medium')
+    expect(levelFor('sugars', 10.6, 150, true)).toBe('medium')
+    expect(levelFor('sugars', 10.6, 330, true)).toBe('high')
+  })
+
+  it('are recognised from a serving or pack measured by volume', () => {
+    const product = (extra: object) => offProductToFood({ product_name: 'X', nutriments: { 'energy-kcal_100g': 42 }, ...extra })!
+    expect(product({ serving_size: '1 can (330 ml)' })).toMatchObject({ drink: true, portionGrams: 330 })
+    expect(product({ serving_size: '33 cl' })).toMatchObject({ drink: true, portionGrams: 330 })
+    expect(product({ serving_quantity: 200, serving_quantity_unit: 'ml' })).toMatchObject({ drink: true, portionGrams: 200 })
+    expect(product({ product_quantity_unit: 'ml' })).toMatchObject({ drink: true, portionGrams: 250 })
+    expect(product({ serving_size: '30 g', product_quantity_unit: 'ml' })).toMatchObject({ drink: undefined, portionGrams: 30 })
+    expect(product({ serving_size: '1 slice (40 g)' }).drink).toBeUndefined()
+    expect(usdaToFood({ description: 'Cola', servingSize: 355, servingSizeUnit: 'MLT', foodNutrients: [] })).toMatchObject({ drink: true, portionGrams: 355 })
+  })
+})

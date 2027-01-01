@@ -76,6 +76,7 @@ export function migrateEntry(raw: Record<string, unknown>): LogEntry {
     grams:       optionalNumber(raw.grams),
     per100g:     migratePer100g(raw.per100g),
     code:        typeof raw.code === 'string' ? raw.code : undefined,
+    drink:       raw.drink === true ? true : undefined,
   }
 }
 

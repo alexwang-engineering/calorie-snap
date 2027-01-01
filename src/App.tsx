@@ -43,6 +43,7 @@ const mealForNow = (): MealType => { const h = new Date().getHours(); return h <
 // The time given to a meal that is logged for an earlier day.
 const MEAL_TIME: Record<MealType, string> = { breakfast: '08:00', lunch: '13:00', snack: '16:00', dinner: '19:00' }
 const inTimeOrder = (list: LogEntry[]) => list.sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+const portionText = (e: LogEntry) => `${e.grams} ${e.drink ? 'ml' : 'g'}`
 const shortDay = (key: string) => new Date(key + 'T12:00').toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'short' })
 
 const TILE_COLOURS = ['oat', 'tomato', 'leaf', 'berry', 'sky', 'plum']
@@ -139,8 +140,8 @@ export default function App() {
       name: p.name, brand: p.brand, source: p.source, meal: mealType,
       calories: Math.round(portion.kcal), protein: round1(portion.protein), carbs: round1(portion.carbs), fat: round1(portion.fat),
       sat: opt(portion.sat), sugars: opt(portion.sugars), salt: opt(portion.salt, 2),
-      grams, per100g: p.per100g, code: p.code, date: day,
-      amount: grams ? `${grams} g` : p.amount,
+      grams, per100g: p.per100g, code: p.code, drink: p.drink, date: day,
+      amount: grams ? `${grams} ${p.drink ? 'ml' : 'g'}` : p.amount,
     }, day === localKey(new Date()) ? new Date() : new Date(`${day}T${MEAL_TIME[mealType]}`))
 
   const add = (p: Pending, portion: Nutrients, grams: number | undefined, mealType: MealType, day = localKey(new Date())) => {
@@ -164,7 +165,7 @@ export default function App() {
   const logUsual = (e: LogEntry) => {
     if (!e.per100g || !e.grams) return
     const f = e.grams / 100
-    add({ name: e.name, brand: e.brand, source: e.source, per100g: e.per100g, code: e.code }, {
+    add({ name: e.name, brand: e.brand, source: e.source, per100g: e.per100g, code: e.code, drink: e.drink }, {
       kcal: e.per100g.kcal * f, protein: e.per100g.protein * f, carbs: e.per100g.carbs * f, fat: e.per100g.fat * f,
       sat: e.per100g.sat === undefined ? undefined : e.per100g.sat * f,
       sugars: e.per100g.sugars === undefined ? undefined : e.per100g.sugars * f,
@@ -185,7 +186,7 @@ export default function App() {
       Object.assign(patch, {
         calories: Math.round(portion.kcal), protein: round1(portion.protein), carbs: round1(portion.carbs), fat: round1(portion.fat),
         sat: opt(portion.sat), sugars: opt(portion.sugars), salt: opt(portion.salt, 2),
-        ...(grams === undefined ? { amount } : { grams, amount: `${grams} g` }),
+        ...(grams === undefined ? { amount } : { grams, amount: `${grams} ${entry.drink ? 'ml' : 'g'}` }),
       })
     }
     setEntries(list => inTimeOrder(list.map(e => e.id === entry.id ? updateLogEntry(e, patch) : e)))
@@ -198,7 +199,7 @@ export default function App() {
     const fresh = list.map(e => createLogEntry({
       name: e.name, brand: e.brand, source: e.source, meal: mealType,
       calories: e.calories, protein: e.protein, carbs: e.carbs, fat: e.fat, sat: e.sat, sugars: e.sugars, salt: e.salt,
-      grams: e.grams, per100g: e.per100g, code: e.code, amount: e.amount, date: localKey(new Date()),
+      grams: e.grams, per100g: e.per100g, code: e.code, drink: e.drink, amount: e.amount, date: localKey(new Date()),
     }))
     setEntries(all => [...all, ...fresh])
     setToast({ text: t('已把 {n} 样加到今天的{meal}', { n: fresh.length, meal: mealName(mealType) }), undoIds: fresh.map(e => e.id) })
@@ -268,7 +269,7 @@ export default function App() {
       <main className="main" id="main">
         {tab === 'today' ? (
           <Today goal={goal} day={day} entries={todayEntries} usual={usual} meal={meal} onMeal={setMeal} onUsual={logUsual}
-            onOpenUsual={e => setPending({ name: e.name, brand: e.brand, source: e.source, per100g: e.per100g, grams: e.grams, code: e.code })}
+            onOpenUsual={e => setPending({ name: e.name, brand: e.brand, source: e.source, per100g: e.per100g, grams: e.grams, code: e.code, drink: e.drink })}
             onRemove={remove} onAdd={() => setTab('add')} hasProfile={profile !== null}
             onEdit={e => setEditing({ entry: e, meal: e.meal })} />
         ) : tab === 'add' ? (
@@ -299,7 +300,7 @@ export default function App() {
       {editing ? (
         <FoodSheet
           pending={{
-            name: editing.entry.name, brand: editing.entry.brand, source: editing.entry.source, code: editing.entry.code,
+            name: editing.entry.name, brand: editing.entry.brand, source: editing.entry.source, code: editing.entry.code, drink: editing.entry.drink,
             per100g: editing.entry.per100g, grams: editing.entry.grams, amount: editing.entry.amount,
             fixed: { kcal: editing.entry.calories, protein: editing.entry.protein, carbs: editing.entry.carbs, fat: editing.entry.fat, sat: editing.entry.sat, sugars: editing.entry.sugars, salt: editing.entry.salt },
           }}
@@ -399,8 +400,8 @@ function MealList({ entries, onEdit, onRemove, onRepeat, level = 3 }: { entries:
                       kcal beside it and what a tap does: WCAG 2.5.3 Label in Name. */}
                   <button type="button" className="entry" onClick={() => onEdit(e)}>
                     <b>{e.name}</b>{' '}
-                    <small>{[e.brand, e.grams ? `${e.grams} g` : e.amount].filter(Boolean).join(', ')}</small>
-                    <LevelDots per100g={e.per100g} portionGrams={e.grams} />
+                    <small>{[e.brand, e.grams ? portionText(e) : e.amount].filter(Boolean).join(', ')}</small>
+                    <LevelDots per100g={e.per100g} portionGrams={e.grams} drink={e.drink} />
                     <span className="sr-only">{', ' + t('{kcal} 千卡。点一下改份量或餐次。', { kcal: e.calories })}</span>
                   </button>
                   <span className="kcal">{e.calories}</span>
@@ -437,7 +438,7 @@ function UsualTile({ entry, colour, onHold, onTap }: { entry: LogEntry; colour: 
     >
       {/* Named by what it shows, then what a tap and a hold do (WCAG 2.5.3). */}
       <b>{entry.name}</b>{' '}
-      <small>{entry.grams} g</small>{' '}
+      <small>{portionText(entry)}</small>{' '}
       <span className="tile__kcal">{entry.calories}</span>
       <span className="sr-only">{' ' + t('千卡。点一下改份量，按住或 Shift+Enter 直接记一份。')}</span>
     </button>
@@ -470,7 +471,7 @@ function Add({ onPick, onAddAll, entries }: { onPick: (p: Pending) => void; onAd
 }
 
 function itemToPending(item: FoodItem): Pending {
-  return { name: item.name, brand: item.brand, source: item.source, code: item.code, per100g: item.per100g, grams: item.portionGrams, image: item.image }
+  return { name: item.name, brand: item.brand, source: item.source, code: item.code, drink: item.drink, per100g: item.per100g, grams: item.portionGrams, image: item.image }
 }
 
 const searchFoodsCached = makeCachedSearch()
@@ -519,9 +520,9 @@ function Search({ onPick, entries }: { onPick: (p: Pending) => void; entries: Lo
           <ul className="results">
             {past.map(({ entry: e, count }) => (
               <li key={e.id}>
-                <button type="button" onClick={() => onPick({ name: e.name, brand: e.brand, source: e.source, per100g: e.per100g, grams: e.grams, code: e.code })}>
-                  <span><b>{e.name}</b><small>{[e.brand, t('上次 {g} g', { g: e.grams! }), count === 1 ? t('记过 1 次') : t('记过 {n} 次', { n: count })].filter(Boolean).join(', ')}</small></span>
-                  <LevelDots per100g={e.per100g!} />
+                <button type="button" onClick={() => onPick({ name: e.name, brand: e.brand, source: e.source, per100g: e.per100g, grams: e.grams, code: e.code, drink: e.drink })}>
+                  <span><b>{e.name}</b><small>{[e.brand, t('上次 {portion}', { portion: portionText(e) }), count === 1 ? t('记过 1 次') : t('记过 {n} 次', { n: count })].filter(Boolean).join(', ')}</small></span>
+                  <LevelDots per100g={e.per100g!} drink={e.drink} />
                 </button>
               </li>
             ))}
@@ -537,8 +538,8 @@ function Search({ onPick, entries }: { onPick: (p: Pending) => void; entries: Lo
         {state.items.map((item, i) => (
           <li key={`${item.source}-${i}`}>
             <button type="button" onClick={() => onPick(itemToPending(item))}>
-              <span><b>{item.name}</b><small>{[item.brand, `${Math.round(item.per100g.kcal)} kcal / 100 g`, item.source === 'usda' ? 'USDA' : 'Open Food Facts'].filter(Boolean).join(', ')}</small></span>
-              <LevelDots per100g={item.per100g} />
+              <span><b>{item.name}</b><small>{[item.brand, `${Math.round(item.per100g.kcal)} kcal / 100 ${item.drink ? 'ml' : 'g'}`, item.source === 'usda' ? 'USDA' : 'Open Food Facts'].filter(Boolean).join(', ')}</small></span>
+              <LevelDots per100g={item.per100g} drink={item.drink} />
             </button>
           </li>
         ))}

@@ -22,10 +22,11 @@ const grams = (v: number | undefined) => (v === undefined ? '–' : v < 10 ? v.t
  * with % of the adult reference intake. With per100g given, each nutrient is
  * coloured low / medium / high; a day total has no colour, as on packs.
  */
-export function FoodLabel({ portion, per100g, portionGrams, size = 'normal' }: {
+export function FoodLabel({ portion, per100g, portionGrams, drink, size = 'normal' }: {
   portion: Nutrients
   per100g?: Nutrients
   portionGrams?: number
+  drink?: boolean
   size?: 'normal' | 'large'
 }) {
   return (
@@ -37,7 +38,7 @@ export function FoodLabel({ portion, per100g, portionGrams, size = 'normal' }: {
         <i>{percentOfRI('kcal', portion.kcal)}%</i>
       </div>
       {LABEL_NUTRIENTS.map(n => {
-        const level: Level = per100g ? levelFor(n, per100g[n], portionGrams) : 'unknown'
+        const level: Level = per100g ? levelFor(n, per100g[n], portionGrams, drink) : 'unknown'
         const value = portion[n]
         return (
           <div key={n} className={`fop__cell ${per100g ? `fop__cell--${level}` : 'fop__cell--plain'}`}>
@@ -53,9 +54,9 @@ export function FoodLabel({ portion, per100g, portionGrams, size = 'normal' }: {
 }
 
 /** Four small bars for a list row: the food's levels at a glance, with words for screen readers. */
-export function LevelDots({ per100g, portionGrams }: { per100g?: Nutrients; portionGrams?: number }) {
+export function LevelDots({ per100g, portionGrams, drink }: { per100g?: Nutrients; portionGrams?: number; drink?: boolean }) {
   if (!per100g) return null
-  const levels = LABEL_NUTRIENTS.map(n => [n, levelFor(n, per100g[n], portionGrams)] as const)
+  const levels = LABEL_NUTRIENTS.map(n => [n, levelFor(n, per100g[n], portionGrams, drink)] as const)
   return (
     <span className="dots" role="img" aria-label={levels.map(([n, l]) => `${NAMES[n]} ${LEVEL_WORD[l]}`).join(', ')}>
       {levels.map(([n, l]) => <i key={n} className={`dot dot--${l}`} />)}

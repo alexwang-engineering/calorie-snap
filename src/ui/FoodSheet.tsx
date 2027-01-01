@@ -48,6 +48,7 @@ export function FoodSheet({ pending, meal, onMeal, day, today, onSave, onClose, 
   const [times, setTimes] = useState(1)
   const portion = pending.per100g ? forPortion(pending.per100g, grams) : forPortion(pending.fixed!, times * 100)
   const amount = pending.amount && timesAmount(pending.amount, times)
+  const unit = pending.drink ? 'ml' : 'g'
   const step = grams >= 200 ? 25 : grams > 10 ? 10 : 1
 
   return (
@@ -65,12 +66,12 @@ export function FoodSheet({ pending, meal, onMeal, day, today, onSave, onClose, 
             <span className="portion__label">{t('份量')}</span>
             <button type="button" className="step" onClick={() => setGrams(Math.max(1, grams - step))} aria-label={t('减少')}>−</button>
             <label className="portion__value">
-              <input inputMode="decimal" value={typed} onChange={e => setTyped(e.target.value)} aria-label={t('克数')} aria-invalid={!gramsOk} />
-              <span>g</span>
+              <input inputMode="decimal" value={typed} onChange={e => setTyped(e.target.value)} aria-label={pending.drink ? t('毫升数') : t('克数')} aria-invalid={!gramsOk} />
+              <span>{unit}</span>
             </label>
             <button type="button" className="step" onClick={() => setGrams(grams + step)} aria-label={t('增加')}>+</button>
             {pending.grams && pending.grams !== 100 ? (
-              <button type="button" className="chip" onClick={() => setGrams(100)}>100 g</button>
+              <button type="button" className="chip" onClick={() => setGrams(100)}>100 {unit}</button>
             ) : null}
           </div>
         ) : (
@@ -82,12 +83,12 @@ export function FoodSheet({ pending, meal, onMeal, day, today, onSave, onClose, 
           </div>
         )}
 
-        {gramsOk ? null : <p className="warn" role="alert">{t('请输入大于 0 的克数。')}</p>}
+        {gramsOk ? null : <p className="warn" role="alert">{pending.drink ? t('请输入大于 0 的毫升数。') : t('请输入大于 0 的克数。')}</p>}
 
-        <FoodLabel portion={portion} per100g={pending.per100g} portionGrams={pending.per100g ? grams : undefined} size="large" />
+        <FoodLabel portion={portion} per100g={pending.per100g} portionGrams={pending.per100g ? grams : undefined} drink={pending.drink} size="large" />
         <p className="fine">
           {pending.per100g
-            ? t('颜色按英国包装正面标签的每 100 克标准判断；百分比是成年人参考摄入量的比例。')
+            ? pending.drink ? t('颜色按英国饮料标签的每 100 毫升标准判断；百分比是成年人参考摄入量的比例。') : t('颜色按英国包装正面标签的每 100 克标准判断；百分比是成年人参考摄入量的比例。')
             : t('AI 估算没有饱和脂肪、糖和盐的数据，所以标签不上色。')}
           {!pending.per100g && pending.amount ? ` ${t('估算份量：{amount}。', { amount: pending.amount })}` : ''}
         </p>

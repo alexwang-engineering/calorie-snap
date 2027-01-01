@@ -1,0 +1,38 @@
+import { expect, test, type Page } from '@playwright/test'
+
+test.beforeEach(async ({ page }) => {
+  await page.route(/openfoodfacts\.org|nal\.usda\.gov/, (route) => route.abort())
+})
+
+const nav = (page: Page, name: 'Today' | 'Add' | 'Week') =>
+  page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name })
+
+async function start(page: Page) {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Skip for now' }).click()
+}
+
+const eaten = (page: Page) => page.getByRole('region', { name: 'Eaten today' })
+const addIt = (page: Page) => page.getByRole('dialog').getByRole('button', { name: /^Add to / }).click()
+
+const food = (name: string, extra: object = {}) => ({ code: '5000000000001', product_name: name, nutriments: { 'energy-kcal_100g': 42, sugars_100g: 10.6, fat_100g: 0 }, ...extra })
+
+async function stubOff(page: Page, products: object[]) {
+  await page.route(/openfoodfacts\.org/, (route) => route.fulfill({ json: { products, product: products[0] } }))
+  await page.route(/nal\.usda\.gov/, (route) => route.fulfill({ json: { foods: [] } }))
+}
+
+test('a drink is measured in ml and judged by the drink criteria', async ({ page }) => {
+  await stubOff(page, [food('Cola', { serving_size: '330 ml' })])
+  await start(page)
+  await nav(page, 'Add').click()
+  await page.getByRole('searchbox').fill('cola')
+  await page.getByRole('button', { name: /^Cola 42 kcal \/ 100 ml/ }).click()
+  const sheet = page.getByRole('dialog')
+  await expect(sheet.getByRole('textbox', { name: 'Millilitres' })).toHaveValue('330')
+  await expect(sheet.locator('.fop__cell--high')).toContainText('Sugars')
+  await addIt(page)
+  await expect(eaten(page).getByRole('button', { name: /^Cola 330 ml.*, 139 kcal\./ })).toBeVisible()
+  await page.reload()
+  await expect(eaten(page).getByRole('button', { name: /^Cola 330 ml/ })).toBeVisible()
+})
