@@ -664,6 +664,8 @@ function Photo({ onPick }: { onPick: (p: Pending) => void }) {
       })
       if (!response.ok) throw new Error(String(response.status))
       const est = await response.json() as AiEstimate
+      // The AI answers "Unknown food" with zeros when it sees no food. That is not something to log.
+      if (!est.name || !(est.calories > 0 || est.protein > 0 || est.carbs > 0 || est.fat > 0)) { setMsg(t('照片里没认出食物。换一张更近、更亮的，或者改用手动输入。')); return }
       setMsg('')
       onPick({ name: est.name, source: 'photo', amount: est.amount, fixed: { kcal: est.calories, protein: est.protein, carbs: est.carbs, fat: est.fat } })
     } catch {
@@ -672,7 +674,7 @@ function Photo({ onPick }: { onPick: (p: Pending) => void }) {
   }
   return (
     <div className="panel">
-      <label className="primary as-button">{t('拍一张或选一张照片')}<input type="file" accept="image/*" capture="environment" className="sr-only" onChange={e => { const f = e.target.files?.[0]; if (f) void analyse(f) }} /></label>
+      <label className="primary as-button">{t('拍一张或选一张照片')}<input type="file" accept="image/*" capture="environment" className="sr-only" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void analyse(f) }} /></label>
       <p className="fine">{t('AI 根据照片估算，结果是估计值，保存前可以看一下。')}</p>
       {msg ? <p className="fine" role="status">{msg}</p> : null}
     </div>

@@ -118,3 +118,13 @@ test('a large photo is made smaller before it is sent', async ({ page }) => {
   }, sent.imageBase64)
   expect(size).toEqual([1568, 1176])
 })
+
+test('a photo without food says so instead of logging nothing', async ({ page }) => {
+  await page.route('**/api/analyze-food', (route) => route.fulfill({ json: { name: 'Unknown food', amount: '1 serving', calories: 0, protein: 0, carbs: 0, fat: 0 } }))
+  await start(page)
+  await nav(page, 'Add').click()
+  await page.getByRole('tab', { name: 'Photo' }).click()
+  await page.locator('input[type=file]').setInputFiles({ name: 'p.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('x') })
+  await expect(page.getByText('No food was recognised in this photo.')).toBeVisible()
+  await expect(page.getByRole('dialog')).toBeHidden()
+})

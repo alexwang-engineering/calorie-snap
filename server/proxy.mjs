@@ -2,7 +2,7 @@ import express from 'express'
 import { readFileSync } from 'fs'
 import { resolve, dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { parseMeal, PROMPT_V1_BASELINE } from './mealParser.mjs'
+import { extractJson, parseMeal, PROMPT_V1_BASELINE } from './mealParser.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -97,8 +97,7 @@ app.post('/api/analyze-food', async (req, res) => {
 
     const data = await response.json()
     const text = data.content?.[0]?.text ?? ''
-    const nutrition = JSON.parse(text)
-    res.json(nutrition)
+    res.json(extractJson(text))
   } catch (err) {
     res.status(500).json({ error: String(err) })
   }
