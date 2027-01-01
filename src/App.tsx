@@ -6,6 +6,7 @@ import { backupFileName, buildBackup, entriesToCsv, mergeEntries, parseBackup } 
 import { PROFILE_KEY, computeGoals, loadProfile, saveProfile, type UserProfile } from './services/profileService'
 import { lookupBarcode, makeCachedSearch, type FoodItem } from './services/foodData'
 import { barcodeProblem, cleanBarcode } from './domain/barcode'
+import { preparePhoto } from './services/photo'
 import { createDetector, type Detector } from './services/barcodeScanner'
 import { matchPastFoods, pastFoodByCode } from './services/pastFoods'
 import { REFERENCE_INTAKE, totals, type Nutrients } from './domain/nutrition'
@@ -657,15 +658,9 @@ function Photo({ onPick }: { onPick: (p: Pending) => void }) {
   const analyse = async (file: File) => {
     setMsg(t('正在估算食物和营养...'))
     try {
-      const base64 = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader()
-        reader.onload = () => resolve((reader.result as string).split(',')[1])
-        reader.onerror = reject
-        reader.readAsDataURL(file)
-      })
       const response = await fetch(`${API_BASE}/api/analyze-food`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imageBase64: base64, mediaType: file.type || 'image/jpeg' }),
+        body: JSON.stringify(await preparePhoto(file)),
       })
       if (!response.ok) throw new Error(String(response.status))
       const est = await response.json() as AiEstimate

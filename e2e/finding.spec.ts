@@ -92,3 +92,29 @@ test('a pack logged before is found by its barcode without the network', async (
   await lookUp()
   await expect(page.getByRole('dialog', { name: 'Beans' }).getByRole('textbox', { name: 'Grams' })).toHaveValue('135')
 })
+
+test('a large photo is made smaller before it is sent', async ({ page }) => {
+  let sent = { imageBase64: '', mediaType: '' }
+  await page.route('**/api/analyze-food', (route) => {
+    sent = route.request().postDataJSON()
+    return route.fulfill({ json: { name: 'Pizza', amount: '2 slices', calories: 600, protein: 24, carbs: 70, fat: 22 } })
+  })
+  await start(page)
+  const png = await page.evaluate(() => {
+    const canvas = (globalThis as any).document.createElement('canvas')
+    canvas.width = 4000; canvas.height = 3000
+    canvas.getContext('2d').fillRect(0, 0, 50, 50)
+    return canvas.toDataURL('image/png').split(',')[1] as string
+  })
+  await nav(page, 'Add').click()
+  await page.getByRole('tab', { name: 'Photo' }).click()
+  await page.locator('input[type=file]').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
+  await expect(page.getByRole('dialog', { name: 'Pizza' })).toBeVisible()
+  expect(sent.mediaType).toBe('image/jpeg')
+  const size = await page.evaluate(async (data) => {
+    const page = globalThis as any
+    const picture = await page.createImageBitmap(await (await page.fetch(`data:image/jpeg;base64,${data}`)).blob())
+    return [picture.width, picture.height]
+  }, sent.imageBase64)
+  expect(size).toEqual([1568, 1176])
+})
