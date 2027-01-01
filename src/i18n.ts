@@ -319,7 +319,7 @@ const EN: Record<string, string> = {
   // your data
   "你的数据": "Your data",
   "记录只保存在这个浏览器里。存一份备份，换手机或清理浏览器以后可以恢复。": "Your log is stored only in this browser. Keep a backup so you can restore it on a new phone or after clearing the browser.",
-  "{n} 条记录，{days} 天": "{n} entries over {days} days",
+  "{n} 条记录，天数 {days}": "{n} entries, days logged: {days}",
   "下载备份": "Download backup",
   "导出表格 (CSV)": "Export spreadsheet (CSV)",
   "从备份恢复": "Restore from backup",
@@ -346,7 +346,7 @@ const EN: Record<string, string> = {
   '每天平均，和成年人参考摄入量（{nutrient} {ri} 克）比。只算已经过完、有记录的日子。': 'Daily average against the adult reference intake ({nutrient} {ri} g). Only finished days with entries count.',
   '* 有些食物没有这项数据，那几天的数字可能偏低。': '* Some foods had no value for this, so those days may be low.',
   '一年总览': 'The year at a glance',
-  '过去一年：记录了 {days} 天，{near} 天接近目标，{over} 天超出，{under} 天偏少。': 'Past year: {days} days logged, {near} near the goal, {over} over, {under} under.',
+  '过去一年：记录天数 {days}，{near} 天接近目标，{over} 天超出，{under} 天偏少。': 'Past year: days logged {days}, {near} near the goal, {over} over, {under} under.',
   '月份': 'Month',
   '天数': 'Days',
   '每天千卡': 'kcal a day',
@@ -390,6 +390,10 @@ const EN: Record<string, string> = {
   "页面出错了": "Something went wrong",
   "你的记录还在这个浏览器里。先重新打开试试；要是还不行，下载一份备份。": "Your log is still in this browser. Try opening the page again. If that does not help, download a backup.",
   "重新打开": "Open again",
+  "已把 1 样加到今天的{meal}": "Added 1 food to today's {meal}",
+  "已恢复 1 条记录": "Restored 1 entry",
+  "1 条记录": "1 entry",
+  "有 1 天缺数据，可能偏低": "1 day with missing data, may be low",
 }
 
 export function t(zh: string, vars?: Record<string, string | number>): string {

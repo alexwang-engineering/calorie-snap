@@ -188,7 +188,7 @@ export default function App() {
   const addAll = (foods: Pending[], mealType: MealType) => {
     const fresh = foods.map(p => newEntry(p, p.fixed!, undefined, mealType))
     setEntries(list => [...list, ...fresh])
-    setToast({ text: t('已把 {n} 样加到今天的{meal}', { n: fresh.length, meal: mealName(mealType) }), undoIds: fresh.map(e => e.id) })
+    setToast({ text: addedText(fresh.length, mealType), undoIds: fresh.map(e => e.id) })
   }
 
   const logUsual = (e: LogEntry) => {
@@ -231,7 +231,7 @@ export default function App() {
       grams: e.grams, per100g: e.per100g, code: e.code, drink: e.drink, amount: e.amount, date: localKey(new Date()),
     }))
     setEntries(all => [...all, ...fresh])
-    setToast({ text: t('已把 {n} 样加到今天的{meal}', { n: fresh.length, meal: mealName(mealType) }), undoIds: fresh.map(e => e.id) })
+    setToast({ text: addedText(fresh.length, mealType), undoIds: fresh.map(e => e.id) })
   }
   const remove = (id: string) => {
     const gone = entries.find(e => e.id === id)
@@ -252,7 +252,7 @@ export default function App() {
     if (added) setEntries(merged)
     const profileRestored = profile === null && parsed.profile !== null
     if (profileRestored) setProfile(saveProfile(parsed.profile!, parsed.profile))
-    setToast({ text: added || profileRestored ? t('已恢复 {n} 条记录', { n: added }) : t('备份里的记录都已经在了') })
+    setToast({ text: added || profileRestored ? added === 1 ? t('已恢复 1 条记录') : t('已恢复 {n} 条记录', { n: added }) : t('备份里的记录都已经在了') })
   }
 
   // Each tab starts at its top, not where the last one was scrolled to.
@@ -368,6 +368,9 @@ export default function App() {
   )
 }
 
+function addedText(n: number, meal: MealType) {
+  return n === 1 ? t('已把 1 样加到今天的{meal}', { meal: mealName(meal) }) : t('已把 {n} 样加到今天的{meal}', { n, meal: mealName(meal) })
+}
 function mealName(m: MealType) { return MEALS.find(([k]) => k === m)![1] }
 function round1(v: number) { return Math.round(v * 10) / 10 }
 function opt(v: number | undefined, digits = 1) { return v === undefined ? undefined : Math.round(v * 10 ** digits) / 10 ** digits }
@@ -830,7 +833,7 @@ function YourData({ entries, profile, onRestore }: { entries: LogEntry[]; profil
         {t('记录只保存在这个浏览器里。存一份备份，换手机或清理浏览器以后可以恢复。')}
       </p>
       <p className="fine">
-        {t('{n} 条记录，{days} 天', { n: entries.length, days })}{' · '}
+        {entries.length === 1 ? t('1 条记录') : t('{n} 条记录，天数 {days}', { n: entries.length, days })}{' · '}
         {since === null ? t('还没有备份过') : since === 0 ? t('今天备份过') : since === 1 ? t('昨天备份过') : t('{n} 天前备份过', { n: since })}
       </p>
       <div className="data-actions">
