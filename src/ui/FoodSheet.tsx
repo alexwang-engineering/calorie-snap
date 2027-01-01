@@ -3,7 +3,7 @@ import { t } from '../i18n'
 import { forPortion, type Nutrients } from '../domain/nutrition'
 import { parseAmount } from '../domain/number'
 import type { EntrySource, MealType } from '../types'
-import { MEALS, type Pending } from './meals'
+import { MEALS, timesAmount, type Pending } from './meals'
 import { MealPicker } from './MealPicker'
 import { useDialogFocus } from './dialogFocus'
 import { FoodLabel } from './Label'
@@ -22,7 +22,7 @@ export function FoodSheet({ pending, meal, onMeal, day, today, onSave, onClose, 
   /** The day it was eaten (YYYY-MM-DD), up to today. */
   day: string
   today: string
-  onSave: (portion: Nutrients, grams: number | undefined, day: string) => void
+  onSave: (portion: Nutrients, grams: number | undefined, day: string, amount?: string) => void
   onClose: () => void
   saveLabel?: string
 }) {
@@ -47,6 +47,7 @@ export function FoodSheet({ pending, meal, onMeal, day, today, onSave, onClose, 
   // An estimate has no weight, so its portion is a number of helpings.
   const [times, setTimes] = useState(1)
   const portion = pending.per100g ? forPortion(pending.per100g, grams) : forPortion(pending.fixed!, times * 100)
+  const amount = pending.amount && timesAmount(pending.amount, times)
   const step = grams >= 200 ? 25 : grams > 10 ? 10 : 1
 
   return (
@@ -88,7 +89,7 @@ export function FoodSheet({ pending, meal, onMeal, day, today, onSave, onClose, 
           {pending.per100g
             ? t('颜色按英国包装正面标签的每 100 克标准判断；百分比是成年人参考摄入量的比例。')
             : t('AI 估算没有饱和脂肪、糖和盐的数据，所以标签不上色。')}
-          {pending.note ? ` ${pending.note}` : ''}
+          {!pending.per100g && pending.amount ? ` ${t('估算份量：{amount}。', { amount: pending.amount })}` : ''}
         </p>
 
         <MealPicker meal={meal} onMeal={onMeal} />
@@ -96,7 +97,7 @@ export function FoodSheet({ pending, meal, onMeal, day, today, onSave, onClose, 
           <input type="date" value={eatenOn} max={today} aria-invalid={!dayOk} onChange={e => setEatenOn(e.target.value)} />
         </label>
         {dayOk ? null : <p className="warn" role="alert">{t('请选今天或更早的日期。')}</p>}
-        <button type="button" className="primary" disabled={!gramsOk || !dayOk} onClick={() => onSave(portion, pending.per100g ? grams : undefined, eatenOn)}>
+        <button type="button" className="primary" disabled={!gramsOk || !dayOk} onClick={() => onSave(portion, pending.per100g ? grams : undefined, eatenOn, amount)}>
           {saveLabel ?? t('加到{meal}', { meal: MEALS.find(([k]) => k === meal)![1] })}
         </button>
       </div>

@@ -140,7 +140,7 @@ export default function App() {
       calories: Math.round(portion.kcal), protein: round1(portion.protein), carbs: round1(portion.carbs), fat: round1(portion.fat),
       sat: opt(portion.sat), sugars: opt(portion.sugars), salt: opt(portion.salt, 2),
       grams, per100g: p.per100g, code: p.code, date: day,
-      amount: grams ? `${grams} g` : undefined,
+      amount: grams ? `${grams} g` : p.amount,
     }, day === localKey(new Date()) ? new Date() : new Date(`${day}T${MEAL_TIME[mealType]}`))
 
   const add = (p: Pending, portion: Nutrients, grams: number | undefined, mealType: MealType, day = localKey(new Date())) => {
@@ -172,7 +172,7 @@ export default function App() {
     }, e.grams, meal)
   }
 
-  const saveEdit = (entry: LogEntry, portion: Nutrients, grams: number | undefined, mealType: MealType, day: string) => {
+  const saveEdit = (entry: LogEntry, portion: Nutrients, grams: number | undefined, mealType: MealType, day: string, amount = entry.amount) => {
     const patch: Partial<LogEntry> = { meal: mealType }
     if (day !== entryDay(entry)) {
       // Same time of day, on the day chosen.
@@ -185,7 +185,7 @@ export default function App() {
       Object.assign(patch, {
         calories: Math.round(portion.kcal), protein: round1(portion.protein), carbs: round1(portion.carbs), fat: round1(portion.fat),
         sat: opt(portion.sat), sugars: opt(portion.sugars), salt: opt(portion.salt, 2),
-        ...(grams === undefined ? {} : { grams, amount: `${grams} g` }),
+        ...(grams === undefined ? { amount } : { grams, amount: `${grams} g` }),
       })
     }
     setEntries(list => inTimeOrder(list.map(e => e.id === entry.id ? updateLogEntry(e, patch) : e)))
@@ -293,19 +293,19 @@ export default function App() {
 
       {pending ? (
         <FoodSheet pending={pending} meal={meal} onMeal={setMeal} onClose={() => setPending(null)} day={today} today={today}
-          onSave={(portion, grams, day) => { add(pending, portion, grams, meal, day); setPending(null); setTab('today') }} />
+          onSave={(portion, grams, day, amount) => { add({ ...pending, amount }, portion, grams, meal, day); setPending(null); setTab('today') }} />
       ) : null}
 
       {editing ? (
         <FoodSheet
           pending={{
             name: editing.entry.name, brand: editing.entry.brand, source: editing.entry.source, code: editing.entry.code,
-            per100g: editing.entry.per100g, grams: editing.entry.grams,
+            per100g: editing.entry.per100g, grams: editing.entry.grams, amount: editing.entry.amount,
             fixed: { kcal: editing.entry.calories, protein: editing.entry.protein, carbs: editing.entry.carbs, fat: editing.entry.fat, sat: editing.entry.sat, sugars: editing.entry.sugars, salt: editing.entry.salt },
           }}
           meal={editing.meal} onMeal={m => setEditing({ ...editing, meal: m })} onClose={() => setEditing(null)}
           saveLabel={t('保存修改')} day={entryDay(editing.entry)} today={today}
-          onSave={(portion, grams, day) => { saveEdit(editing.entry, portion, grams, editing.meal, day); setEditing(null) }} />
+          onSave={(portion, grams, day, amount) => { saveEdit(editing.entry, portion, grams, editing.meal, day, amount); setEditing(null) }} />
       ) : null}
 
       <div className="toast-wrap" role="status" aria-live="polite">
@@ -643,7 +643,7 @@ function Photo({ onPick }: { onPick: (p: Pending) => void }) {
       if (!response.ok) throw new Error(String(response.status))
       const est = await response.json() as AiEstimate
       setMsg('')
-      onPick({ name: est.name, source: 'photo', fixed: { kcal: est.calories, protein: est.protein, carbs: est.carbs, fat: est.fat }, note: est.amount ? t('估算份量：{amount}。', { amount: est.amount }) : undefined })
+      onPick({ name: est.name, source: 'photo', amount: est.amount, fixed: { kcal: est.calories, protein: est.protein, carbs: est.carbs, fat: est.fat } })
     } catch {
       setMsg(t('暂时无法识别这张图片。你可以换一张照片，或者改用手动输入。'))
     }
@@ -680,7 +680,7 @@ function Describe({ onAddAll }: { onAddAll: (foods: Pending[]) => void }) {
       {items.length ? (
         <>
           <ul className="results">{items.map((it, i) => <li key={i}><span><b>{it.name}</b><small>{it.quantity_description}</small></span><span className="kcal">{Math.round(it.calories)}</span></li>)}</ul>
-          <button type="button" className="primary" onClick={() => onAddAll(items.map(it => ({ name: it.name, source: 'photo', fixed: { kcal: it.calories, protein: it.protein_g, carbs: it.carbs_g, fat: it.fat_g } })))}>{t('全部加上')}</button>
+          <button type="button" className="primary" onClick={() => onAddAll(items.map(it => ({ name: it.name, source: 'photo', amount: it.quantity_description, fixed: { kcal: it.calories, protein: it.protein_g, carbs: it.carbs_g, fat: it.fat_g } })))}>{t('全部加上')}</button>
         </>
       ) : null}
     </div>
