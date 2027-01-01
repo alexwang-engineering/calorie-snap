@@ -47,3 +47,20 @@ test("Android's Back closes the food sheet instead of leaving the app", async ({
   await addIt(page)
   await expect(eaten(page).getByRole('button', { name: /^Apple/ })).toBeVisible()
 })
+
+test('after a month without a backup, Today offers one', async ({ page }) => {
+  await page.addInitScript(() => {
+    const page = globalThis as any
+    page.localStorage.setItem('cs_setup_skipped', '1')
+    page.localStorage.setItem('calorie-snap-entries', JSON.stringify(Array.from({ length: 30 }, (_, i) => ({ id: String(i), name: 'Tea', calories: 2, meal: 'snack', createdAt: '2026-10-01T12:00:00.000Z' }))))
+  })
+  await page.goto('/')
+  const reminder = page.getByRole('region', { name: 'Backup reminder' })
+  await expect(reminder).toContainText('Your 30 entries')
+  await Promise.all([page.waitForEvent('download'), reminder.getByRole('button', { name: 'Download backup' }).click()])
+  await expect(reminder).toBeHidden()
+  await nav(page, 'Week').click()
+  await expect(page.getByText('backed up today')).toBeVisible()
+  await page.reload()
+  await expect(reminder).toBeHidden()
+})

@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent, type ReactNode } from 'react'
 import './App.css'
 import { DATE_LOCALE, LANG, switchLang, t } from './i18n'
 import { createLogEntry, loadEntries, saveEntries, updateLogEntry, damagedLog, ENTRIES_KEY } from './services/logService'
-import { backupFileName, buildBackup, entriesToCsv, mergeEntries, parseBackup } from './services/backup'
+import { backupDue, backupFileName, buildBackup, daysSinceBackup, entriesToCsv, mergeEntries, noteBackup, parseBackup, remindLater } from './services/backup'
 import { PROFILE_KEY, computeGoals, loadProfile, saveProfile, type UserProfile } from './services/profileService'
 import { lookupBarcode, makeCachedSearch, type FoodItem } from './services/foodData'
 import { barcodeProblem, cleanBarcode } from './domain/barcode'
@@ -63,6 +63,7 @@ export default function App() {
   const mealPickedAt = useRef(0)
   const setMeal = useCallback((m: MealType) => { mealPickedAt.current = Date.now(); setMealState(m) }, [])
   const [pending, setPending] = useState<Pending | null>(null)
+  const [remind, setRemind] = useState(() => backupDue(entries.length))
   const [editing, setEditing] = useState<{ entry: LogEntry; meal: MealType } | null>(null)
   // undoIds: entries just added (undo removes them). restore: an entry just deleted (undo puts it back).
   const [toast, setToast] = useState<{ text: string; undoIds?: string[]; restore?: LogEntry } | null>(null)
@@ -305,7 +306,15 @@ export default function App() {
           <Today goals={goals} day={day} entries={todayEntries} usual={usual} meal={meal} onMeal={setMeal} onUsual={logUsual} yesterday={yesterdayEntries} onRepeat={repeatMeal}
             onOpenUsual={e => setPending(entryToPending(e))}
             onRemove={remove} onAdd={() => setTab('add')} hasProfile={profile !== null}
-            onEdit={e => setEditing({ entry: e, meal: e.meal })} />
+            onEdit={e => setEditing({ entry: e, meal: e.meal })}>
+            {remind ? (
+              <section className="remind" aria-label={t('备份提醒')}>
+                <p>{t('你的 {n} 条记录只在这个浏览器里，已经一个月没有备份了。', { n: entries.length })}</p>
+                <button type="button" className="chip" onClick={() => { downloadBackup(entries, profile); setRemind(false) }}>{t('下载备份')}</button>
+                <button type="button" className="chip" onClick={() => { remindLater(); setRemind(false) }}>{t('过两周再说')}</button>
+              </section>
+            ) : null}
+          </Today>
         ) : tab === 'add' ? (
           <Add onPick={setPending} onAddAll={foods => { addAll(foods, meal); setTab('today') }} entries={entries} />
         ) : (
@@ -363,8 +372,8 @@ function opt(v: number | undefined, digits = 1) { return v === undefined ? undef
 
 // ── Today ─────────────────────────────────────────────────────────────
 
-function Today({ yesterday, onRepeat, goals, day, entries, usual, meal, onMeal, onUsual, onOpenUsual, onRemove, onAdd, hasProfile, onEdit }: {
-  yesterday: LogEntry[]; onRepeat: (list: LogEntry[], meal: MealType) => void
+function Today({ children, yesterday, onRepeat, goals, day, entries, usual, meal, onMeal, onUsual, onOpenUsual, onRemove, onAdd, hasProfile, onEdit }: {
+  children?: ReactNode; yesterday: LogEntry[]; onRepeat: (list: LogEntry[], meal: MealType) => void
   goals: MacroGoals; day: ReturnType<typeof totals>; entries: LogEntry[]; usual: Array<{ entry: LogEntry; count: number }>
   meal: MealType; onMeal: (m: MealType) => void; onUsual: (e: LogEntry) => void; onOpenUsual: (e: LogEntry) => void
   onRemove: (id: string) => void; onAdd: () => void; hasProfile: boolean; onEdit: (e: LogEntry) => void
@@ -432,6 +441,7 @@ function Today({ yesterday, onRepeat, goals, day, entries, usual, meal, onMeal, 
         <h2 id="meals-title">{t('今天吃了什么')}</h2>
         {entries.length === 0 ? <p className="empty">{t('还没有记录。')}</p> : <MealList entries={entries} onEdit={onEdit} onRemove={onRemove} />}
       </section>
+      {children}
     </>
   )
 }
@@ -789,22 +799,27 @@ function download(name: string, type: string, body: string) {
 
 function downloadBackup(entries: LogEntry[], profile: UserProfile | null) {
   download(backupFileName('json'), 'application/json', JSON.stringify(buildBackup(entries, profile), null, 1))
+  noteBackup()
 }
 
 function YourData({ entries, profile, onRestore }: { entries: LogEntry[]; profile: UserProfile | null; onRestore: (text: string) => void }) {
   const file = useRef<HTMLInputElement>(null)
   const days = new Set(entries.map(entryDay)).size
   const damaged = damagedLog()
+  const [since, setSince] = useState(daysSinceBackup)
   return (
     <section aria-labelledby="data-title">
       <h2 id="data-title">{t('你的数据')}</h2>
       <p className="gentle">
         {t('记录只保存在这个浏览器里。存一份备份，换手机或清理浏览器以后可以恢复。')}
       </p>
-      <p className="fine">{t('{n} 条记录，{days} 天', { n: entries.length, days })}</p>
+      <p className="fine">
+        {t('{n} 条记录，{days} 天', { n: entries.length, days })}{' · '}
+        {since === null ? t('还没有备份过') : since === 0 ? t('今天备份过') : since === 1 ? t('昨天备份过') : t('{n} 天前备份过', { n: since })}
+      </p>
       <div className="data-actions">
         <button type="button" className="chip" disabled={entries.length === 0 && !profile}
-          onClick={() => downloadBackup(entries, profile)}>
+          onClick={() => { downloadBackup(entries, profile); setSince(0) }}>
           {t('下载备份')}
         </button>
         <button type="button" className="chip" disabled={entries.length === 0}
