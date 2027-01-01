@@ -128,15 +128,20 @@ export default function App() {
   const day = useMemo(() => totals(todayEntries.map(asNutrients)), [todayEntries])
 
   const usual = useMemo(() => {
-    const counts = new Map<string, { entry: LogEntry; count: number }>()
+    const counts = new Map<string, { entry: LogEntry; count: number; atMeal: number }>()
     for (const e of entries) {
       if (!e.per100g || !e.grams) continue
       const key = `${e.brand ?? ''}|${e.name}`.toLowerCase()
       const hit = counts.get(key)
-      counts.set(key, { entry: hit && hit.entry.createdAt > e.createdAt ? hit.entry : e, count: (hit?.count ?? 0) + 1 })
+      counts.set(key, {
+        entry: hit && hit.entry.createdAt > e.createdAt ? hit.entry : e,
+        count: (hit?.count ?? 0) + 1,
+        atMeal: (hit?.atMeal ?? 0) + (e.meal === meal ? 1 : 0),
+      })
     }
-    return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 5)
-  }, [entries])
+    // What you usually have at this meal first, then your other regulars.
+    return [...counts.values()].sort((a, b) => b.atMeal - a.atMeal || b.count - a.count).slice(0, 5)
+  }, [entries, meal])
 
   const newEntry = (p: Pending, portion: Nutrients, grams: number | undefined, mealType: MealType, day = localKey(new Date())) =>
     createLogEntry({

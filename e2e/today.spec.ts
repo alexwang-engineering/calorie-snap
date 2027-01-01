@@ -48,3 +48,18 @@ test('the week averages every nutrient on the label', async ({ page }) => {
   const rows = page.getByRole('table', { name: 'Daily average against reference intake' }).getByRole('rowheader')
   await expect(rows).toHaveText(['Energy', 'Fat', 'Saturates', 'Carbs', 'Sugars', 'Protein', 'Salt'])
 })
+
+test('usual foods follow the meal that is chosen', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-02T08:00:00'))
+  await start(page)
+  for (const [name, meal] of [['Curry', 'Dinner'], ['Curry', 'Dinner'], ['Porridge', 'Breakfast']]) {
+    await fillByHand(page, { name, grams: '200', kcal: '100' })
+    await page.getByRole('dialog').getByRole('radio', { name: meal }).click()
+    await addIt(page)
+  }
+  const usual = page.getByRole('region', { name: 'Your usual' })
+  await usual.getByRole('radio', { name: 'Breakfast' }).click()
+  await expect(usual.locator('.tile').first()).toContainText('Porridge')
+  await usual.getByRole('radio', { name: 'Dinner' }).click()
+  await expect(usual.locator('.tile').first()).toContainText('Curry')
+})
