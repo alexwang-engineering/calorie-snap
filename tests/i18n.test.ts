@@ -9,6 +9,7 @@ const SOURCES = [
   'src/ui/FoodSheet.tsx',
   'src/ui/Month.tsx',
   'src/ui/meals.ts',
+  'src/ui/manualEntry.ts',
   'src/services/profileService.ts',
 ]
 

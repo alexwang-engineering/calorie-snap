@@ -13,8 +13,8 @@ async function logOn(page: Page, when: string, name: string, kcal: string) {
   await nav(page, 'Add').click()
   await page.getByRole('tab', { name: 'By hand' }).click()
   await page.getByRole('textbox', { name: 'Name' }).fill(name)
-  await page.getByRole('textbox', { name: 'Grams eaten' }).fill('100')
-  await page.getByRole('textbox', { name: 'Energy kcal' }).fill(kcal)
+  await page.getByRole('textbox', { name: 'Grams eaten' }).fill('1000')
+  await page.getByRole('textbox', { name: 'Energy kcal' }).fill(String(Number(kcal) / 10))
   await page.getByRole('button', { name: 'Next: see the label' }).click()
   await page.getByRole('dialog').getByRole('button', { name: /^Add to / }).click()
 }

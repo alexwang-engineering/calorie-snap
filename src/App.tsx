@@ -12,6 +12,7 @@ import { DEFAULT_GOALS, type LogEntry, type MealType } from './types'
 import { ProfileSetup } from './components/ProfileSetup'
 import { FoodLabel, LevelDots } from './ui/Label'
 import { FoodSheet } from './ui/FoodSheet'
+import { MANUAL_FIELDS, readManual } from './ui/manualEntry'
 import { MealPicker } from './ui/MealPicker'
 import { MEALS, type Pending } from './ui/meals'
 import { Month } from './ui/Month'
@@ -606,27 +607,17 @@ function Manual({ onPick }: { onPick: (p: Pending) => void }) {
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
-    const n = (k: string) => { const v = String(f.get(k) ?? '').trim(); return v === '' ? undefined : Number(v) }
-    const name = String(f.get('name') ?? '').trim()
-    const grams = n('grams'), kcal = n('kcal')
-    if (!name || !grams || kcal === undefined || [grams, kcal].some(v => !Number.isFinite(v!))) { setErrors(t('请填写名称、克数和每 100 克的千卡。')); return }
-    onPick({
-      name, source: 'manual', grams,
-      per100g: { kcal, protein: n('protein') ?? 0, carbs: n('carbs') ?? 0, fat: n('fat') ?? 0, sat: n('sat'), sugars: n('sugars'), salt: n('salt') },
-    })
+    const result = readManual(key => String(f.get(key) ?? ''))
+    if ('error' in result) setErrors(result.error)
+    else { setErrors(''); onPick(result.food) }
   }
   return (
     <form className="panel manual" onSubmit={submit} noValidate>
       <p className="fine">{t('照着包装背面的“每 100 克”那一栏填。不知道的可以空着。')}</p>
       <label className="field field--wide"><span>{t('名称')}</span><input name="name" /></label>
-      <label className="field"><span>{t('吃了多少克')}</span><input name="grams" inputMode="decimal" /></label>
-      <label className="field"><span>{t('能量 千卡')}</span><input name="kcal" inputMode="decimal" /></label>
-      <label className="field"><span>{t('脂肪 克')}</span><input name="fat" inputMode="decimal" /></label>
-      <label className="field"><span>{t('饱和脂肪 克')}</span><input name="sat" inputMode="decimal" /></label>
-      <label className="field"><span>{t('碳水 克')}</span><input name="carbs" inputMode="decimal" /></label>
-      <label className="field"><span>{t('糖 克')}</span><input name="sugars" inputMode="decimal" /></label>
-      <label className="field"><span>{t('蛋白质 克')}</span><input name="protein" inputMode="decimal" /></label>
-      <label className="field"><span>{t('盐 克')}</span><input name="salt" inputMode="decimal" /></label>
+      {MANUAL_FIELDS.map(([key, label]) => (
+        <label key={key} className="field"><span>{label}</span><input name={key} inputMode="decimal" /></label>
+      ))}
       {errors ? <p className="warn field--wide" role="alert">{errors}</p> : null}
       <button type="submit" className="primary field--wide">{t('下一步：看标签')}</button>
     </form>

@@ -358,6 +358,11 @@ const EN: Record<string, string> = {
   "下载原文": "Download the text",
   "请选今天或更早的日期。": "Choose today or an earlier date.",
   "已加到{day}的{meal}：{name}": "Added to {meal} on {day}: {name}",
+  "“{field}”要填数字，例如 12.5。": "\"{field}\" needs a number, e.g. 12.5.",
+  "“{field}”是每 100 克的量，不会超过 100。": "\"{field}\" is per 100 g, so it cannot be more than 100.",
+  "每 100 克最多大约 900 千卡。请填标着 kcal 的数字，不是 kJ。": "Food has at most about 900 kcal per 100 g. Use the number marked kcal, not kJ.",
+  "饱和脂肪是脂肪的一部分，不会比脂肪多。": "Saturates are part of the fat, so they cannot be more than it.",
+  "糖是碳水的一部分，不会比碳水多。": "Sugars are part of the carbohydrate, so they cannot be more than it.",
 }
 
 export function t(zh: string, vars?: Record<string, string | number>): string {
