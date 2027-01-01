@@ -15,11 +15,14 @@ const SOURCE: Record<EntrySource, string> = {
   photo: t('AI 估算'),
 }
 
-export function FoodSheet({ pending, meal, onMeal, onSave, onClose, saveLabel }: {
+export function FoodSheet({ pending, meal, onMeal, day, today, onSave, onClose, saveLabel }: {
   pending: Pending
   meal: MealType
   onMeal: (meal: MealType) => void
-  onSave: (portion: Nutrients, grams: number | undefined) => void
+  /** The day it was eaten (YYYY-MM-DD), up to today. */
+  day: string
+  today: string
+  onSave: (portion: Nutrients, grams: number | undefined, day: string) => void
   onClose: () => void
   saveLabel?: string
 }) {
@@ -28,7 +31,9 @@ export function FoodSheet({ pending, meal, onMeal, onSave, onClose, saveLabel }:
   const parsed = parseAmount(typed)
   const grams = parsed !== undefined && parsed > 0 ? parsed : 0
   const setGrams = (g: number) => setTyped(String(Math.round(g * 10) / 10))
-  const canSave = !pending.per100g || grams > 0
+  const gramsOk = !pending.per100g || grams > 0
+  const [eatenOn, setEatenOn] = useState(day)
+  const dayOk = eatenOn !== '' && eatenOn <= today
   const close = useRef<HTMLButtonElement>(null)
   const dialog = useRef<HTMLDivElement>(null)
   useDialogFocus(dialog)
@@ -57,7 +62,7 @@ export function FoodSheet({ pending, meal, onMeal, onSave, onClose, saveLabel }:
             <span className="portion__label">{t('份量')}</span>
             <button type="button" className="step" onClick={() => setGrams(Math.max(1, grams - step))} aria-label={t('减少')}>−</button>
             <label className="portion__value">
-              <input inputMode="decimal" value={typed} onChange={e => setTyped(e.target.value)} aria-label={t('克数')} aria-invalid={!canSave} />
+              <input inputMode="decimal" value={typed} onChange={e => setTyped(e.target.value)} aria-label={t('克数')} aria-invalid={!gramsOk} />
               <span>g</span>
             </label>
             <button type="button" className="step" onClick={() => setGrams(grams + step)} aria-label={t('增加')}>+</button>
@@ -67,7 +72,7 @@ export function FoodSheet({ pending, meal, onMeal, onSave, onClose, saveLabel }:
           </div>
         ) : null}
 
-        {canSave ? null : <p className="warn" role="alert">{t('请输入大于 0 的克数。')}</p>}
+        {gramsOk ? null : <p className="warn" role="alert">{t('请输入大于 0 的克数。')}</p>}
 
         <FoodLabel portion={portion} per100g={pending.per100g} portionGrams={pending.per100g ? grams : undefined} size="large" />
         <p className="fine">
@@ -78,7 +83,11 @@ export function FoodSheet({ pending, meal, onMeal, onSave, onClose, saveLabel }:
         </p>
 
         <MealPicker meal={meal} onMeal={onMeal} />
-        <button type="button" className="primary" disabled={!canSave} onClick={() => onSave(portion, pending.per100g ? grams : undefined)}>
+        <label className="sheet__day">{t('日期')}
+          <input type="date" value={eatenOn} max={today} aria-invalid={!dayOk} onChange={e => setEatenOn(e.target.value)} />
+        </label>
+        {dayOk ? null : <p className="warn" role="alert">{t('请选今天或更早的日期。')}</p>}
+        <button type="button" className="primary" disabled={!gramsOk || !dayOk} onClick={() => onSave(portion, pending.per100g ? grams : undefined, eatenOn)}>
           {saveLabel ?? t('加到{meal}', { meal: MEALS.find(([k]) => k === meal)![1] })}
         </button>
       </div>

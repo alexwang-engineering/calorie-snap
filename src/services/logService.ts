@@ -176,13 +176,15 @@ export function saveFavorites(favorites: string[]): void {
  * Called from FoodConfirmation after the user clicks "Confirm".
  */
 export function createLogEntry(
-  fields: Omit<LogEntry, 'id' | 'createdAt' | 'updatedAt'>
+  fields: Omit<LogEntry, 'id' | 'createdAt' | 'updatedAt'>,
+  /** When it was eaten, for a meal logged later. */
+  eatenAt: Date = new Date(),
 ): LogEntry {
   const now = new Date().toISOString()
   return {
     ...fields,
     id:        crypto.randomUUID(),
-    createdAt: now,
+    createdAt: eatenAt.toISOString(),
     updatedAt: now,
   }
 }

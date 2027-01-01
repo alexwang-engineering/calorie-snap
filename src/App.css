@@ -118,6 +118,8 @@
 .sheet__source { font-size: 13px; color: var(--muted); }
 .sheet h2 { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
 .sheet__brand { color: var(--muted); margin-top: -10px; }
+.sheet__day { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 700; }
+.sheet__day input { border: 2px solid var(--ink); border-radius: 10px; padding: 6px 10px; min-height: 40px; font-size: 16px; font-weight: 600; background: var(--paper); color: var(--ink); }
 .portion { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .portion__label { font-weight: 700; margin-right: auto; }
 .step { width: 44px; height: 44px; border-radius: 99px; border: 2px solid var(--ink); background: var(--paper); font-size: 22px; font-weight: 700; cursor: pointer; }

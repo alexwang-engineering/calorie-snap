@@ -39,6 +39,11 @@ const entryDay = (e: LogEntry) => localKey(new Date(e.createdAt))
 const asNutrients = (e: LogEntry): Nutrients => ({ kcal: e.calories, protein: e.protein, carbs: e.carbs, fat: e.fat, sat: e.sat, sugars: e.sugars, salt: e.salt })
 const mealForNow = (): MealType => { const h = new Date().getHours(); return h < 11 ? 'breakfast' : h < 15 ? 'lunch' : h < 21 ? 'dinner' : 'snack' }
 
+// The time given to a meal that is logged for an earlier day.
+const MEAL_TIME: Record<MealType, string> = { breakfast: '08:00', lunch: '13:00', snack: '16:00', dinner: '19:00' }
+const inTimeOrder = (list: LogEntry[]) => list.sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+const shortDay = (key: string) => new Date(key + 'T12:00').toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'short' })
+
 const TILE_COLOURS = ['oat', 'tomato', 'leaf', 'berry', 'sky', 'plum']
 
 export default function App() {
@@ -128,19 +133,24 @@ export default function App() {
     return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 5)
   }, [entries])
 
-  const newEntry = (p: Pending, portion: Nutrients, grams: number | undefined, mealType: MealType) =>
+  const newEntry = (p: Pending, portion: Nutrients, grams: number | undefined, mealType: MealType, day = localKey(new Date())) =>
     createLogEntry({
       name: p.name, brand: p.brand, source: p.source, meal: mealType,
       calories: Math.round(portion.kcal), protein: round1(portion.protein), carbs: round1(portion.carbs), fat: round1(portion.fat),
       sat: opt(portion.sat), sugars: opt(portion.sugars), salt: opt(portion.salt, 2),
-      grams, per100g: p.per100g, code: p.code, date: localKey(new Date()),
+      grams, per100g: p.per100g, code: p.code, date: day,
       amount: grams ? `${grams} g` : undefined,
-    })
+    }, day === localKey(new Date()) ? new Date() : new Date(`${day}T${MEAL_TIME[mealType]}`))
 
-  const add = (p: Pending, portion: Nutrients, grams: number | undefined, mealType: MealType) => {
-    const entry = newEntry(p, portion, grams, mealType)
-    setEntries(list => [...list, entry])
-    setToast({ text: t('已加到{meal}：{name}', { meal: mealName(mealType), name: p.name }), undoIds: [entry.id] })
+  const add = (p: Pending, portion: Nutrients, grams: number | undefined, mealType: MealType, day = localKey(new Date())) => {
+    const entry = newEntry(p, portion, grams, mealType, day)
+    setEntries(list => inTimeOrder([...list, entry]))
+    setToast({
+      text: day === localKey(new Date())
+        ? t('已加到{meal}：{name}', { meal: mealName(mealType), name: p.name })
+        : t('已加到{day}的{meal}：{name}', { day: shortDay(day), meal: mealName(mealType), name: p.name }),
+      undoIds: [entry.id],
+    })
   }
 
   // Several foods at once (a described meal), with one Undo for all of them.
@@ -190,7 +200,7 @@ export default function App() {
     setToast({ text: gone ? t('已删除：{name}', { name: gone.name }) : t('已删除'), restore: gone })
   }
   const unremove = (entry: LogEntry) => {
-    setEntries(list => (list.some(e => e.id === entry.id) ? list : [...list, entry].sort((a, b) => a.createdAt.localeCompare(b.createdAt))))
+    setEntries(list => (list.some(e => e.id === entry.id) ? list : inTimeOrder([...list, entry])))
     setToast({ text: t('已恢复：{name}', { name: entry.name }) })
   }
   const restore = (text: string) => {
@@ -273,8 +283,8 @@ export default function App() {
       </nav>
 
       {pending ? (
-        <FoodSheet pending={pending} meal={meal} onMeal={setMeal} onClose={() => setPending(null)}
-          onSave={(portion, grams) => { add(pending, portion, grams, meal); setPending(null); setTab('today') }} />
+        <FoodSheet pending={pending} meal={meal} onMeal={setMeal} onClose={() => setPending(null)} day={today} today={today}
+          onSave={(portion, grams, day) => { add(pending, portion, grams, meal, day); setPending(null); setTab('today') }} />
       ) : null}
 
       {editing ? (
@@ -285,7 +295,7 @@ export default function App() {
             fixed: { kcal: editing.entry.calories, protein: editing.entry.protein, carbs: editing.entry.carbs, fat: editing.entry.fat, sat: editing.entry.sat, sugars: editing.entry.sugars, salt: editing.entry.salt },
           }}
           meal={editing.meal} onMeal={m => setEditing({ ...editing, meal: m })} onClose={() => setEditing(null)}
-          saveLabel={t('保存修改')}
+          saveLabel={t('保存修改')} day={entryDay(editing.entry)} today={today}
           onSave={(portion, grams) => { saveEdit(editing.entry, portion, grams, editing.meal); setEditing(null) }} />
       ) : null}
 

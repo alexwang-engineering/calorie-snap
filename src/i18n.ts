@@ -356,6 +356,8 @@ const EN: Record<string, string> = {
   "刚才的改动没能存下来，浏览器的存储空间可能满了。关掉页面前先下载一份备份。": "Your last change could not be saved. The browser's storage may be full. Download a backup before you close this page.",
   "有一份以前的记录读不出来，原文已经留着。": "An earlier log could not be read. Its original text has been kept.",
   "下载原文": "Download the text",
+  "请选今天或更早的日期。": "Choose today or an earlier date.",
+  "已加到{day}的{meal}：{name}": "Added to {meal} on {day}: {name}",
 }
 
 export function t(zh: string, vars?: Record<string, string | number>): string {
