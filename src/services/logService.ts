@@ -2,6 +2,7 @@ import type { EntrySource, LogEntry, MealType } from '../types'
 
 const ENTRIES_KEY   = 'calorie-snap-entries'
 const FAVORITES_KEY = 'calorie-snap-favorites'
+const DAMAGED_KEY   = 'calorie-snap-entries-damaged'
 
 // ── Source migration ─────────────────────────────────────────
 
@@ -100,12 +101,39 @@ function migratePer100g(value: unknown): LogEntry['per100g'] {
 
 // ── Public API ───────────────────────────────────────────────
 
+/**
+ * The app saves right after it loads, so a log it cannot read would be
+ * replaced by an empty one. Put the original text aside first.
+ */
+function keepDamaged(raw: string): LogEntry[] {
+  const kept = localStorage.getItem(DAMAGED_KEY)
+  if (!kept?.includes(raw)) localStorage.setItem(DAMAGED_KEY, kept ? `${kept}\n${raw}` : raw)
+  return []
+}
+
+/** Text of an earlier log that could not be read, if there is one. */
+export function damagedLog(): string | null {
+  try {
+    return localStorage.getItem(DAMAGED_KEY)
+  } catch {
+    return null
+  }
+}
+
+function parseJson(raw: string): unknown {
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return undefined
+  }
+}
+
 export function loadEntries(): LogEntry[] {
   try {
     const raw = localStorage.getItem(ENTRIES_KEY)
     if (!raw) return []
-    const parsed: unknown = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return []
+    const parsed = parseJson(raw)
+    if (!Array.isArray(parsed)) return keepDamaged(raw)
     return parsed
       .filter((item): item is Record<string, unknown> =>
         item !== null && typeof item === 'object'

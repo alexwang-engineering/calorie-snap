@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createLogEntry, loadEntries, loadFavorites, updateLogEntry } from '../src/services/logService'
+import { createLogEntry, damagedLog, loadEntries, loadFavorites, updateLogEntry } from '../src/services/logService'
 
 describe('loadEntries migration', () => {
   beforeEach(() => localStorage.clear())
@@ -23,6 +23,14 @@ describe('loadEntries migration', () => {
     expect(toast).toMatchObject({ name: 'Toast', calories: 120, source: 'openfoodfacts', meal: 'breakfast', date: '2026-11-01' })
     expect(junk).toMatchObject({ name: 'Unknown food', calories: 0, source: 'manual', meal: 'lunch' })
     expect(junk.id).toBeTruthy()
+  })
+
+  it('puts an unreadable log aside before it can be overwritten', () => {
+    expect(damagedLog()).toBeNull()
+    localStorage.setItem('calorie-snap-entries', '[{"name":"Toast"')
+    loadEntries()
+    loadEntries()
+    expect(damagedLog()).toBe('[{"name":"Toast"')
   })
 
   it('keeps only string favourites', () => {

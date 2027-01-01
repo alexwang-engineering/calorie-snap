@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import './App.css'
 import { DATE_LOCALE, LANG, switchLang, t } from './i18n'
-import { createLogEntry, loadEntries, saveEntries, updateLogEntry } from './services/logService'
+import { createLogEntry, loadEntries, saveEntries, updateLogEntry, damagedLog } from './services/logService'
 import { backupFileName, buildBackup, entriesToCsv, mergeEntries, parseBackup } from './services/backup'
 import { computeGoals, loadProfile, saveProfile, type UserProfile } from './services/profileService'
 import { lookupBarcode, makeCachedSearch, type FoodItem } from './services/foodData'
@@ -686,6 +686,7 @@ function downloadBackup(entries: LogEntry[], profile: UserProfile | null) {
 function YourData({ entries, profile, onRestore }: { entries: LogEntry[]; profile: UserProfile | null; onRestore: (text: string) => void }) {
   const file = useRef<HTMLInputElement>(null)
   const days = new Set(entries.map(entryDay)).size
+  const damaged = damagedLog()
   return (
     <section aria-labelledby="data-title">
       <h2 id="data-title">{t('你的数据')}</h2>
@@ -710,6 +711,12 @@ function YourData({ entries, profile, onRestore }: { entries: LogEntry[]; profil
             if (f) onRestore(await f.text())
           }} />
       </div>
+      {damaged ? (
+        <p className="warn">
+          {t('有一份以前的记录读不出来，原文已经留着。')}{' '}
+          <button type="button" className="chip" onClick={() => download('calorie-snap-unreadable.txt', 'text/plain;charset=utf-8', damaged)}>{t('下载原文')}</button>
+        </p>
+      ) : null}
       <p className="fine">{t('恢复只会补上缺少的记录，不会覆盖或删除现有的记录。')}</p>
     </section>
   )

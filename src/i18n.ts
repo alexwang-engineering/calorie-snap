@@ -354,6 +354,8 @@ const EN: Record<string, string> = {
   '接近目标：在目标的 10% 以内。只算已经过完、有记录的日子。点月份在上面的日历里打开它。': 'Near goal: within 10% of it. Only finished days with entries count. Tap a month to open it in the calendar above.',
   "请输入大于 0 的克数。": "Enter a weight above 0 g.",
   "刚才的改动没能存下来，浏览器的存储空间可能满了。关掉页面前先下载一份备份。": "Your last change could not be saved. The browser's storage may be full. Download a backup before you close this page.",
+  "有一份以前的记录读不出来，原文已经留着。": "An earlier log could not be read. Its original text has been kept.",
+  "下载原文": "Download the text",
 }
 
 export function t(zh: string, vars?: Record<string, string | number>): string {
